@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Travel Planner — Day 18 Lab Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',system-ui,sans-serif;background:linear-gradient(135deg,#EEF2FF 0%,#E0E7FF 100%);color:#1E293B;font-size:14px;min-height:100vh}
+
+/* ── LAYOUT ── */
+.shell{display:flex;height:100vh}
+.sidebar{width:248px;background:linear-gradient(180deg,#0A0F1E 0%,#0F172A 60%,#111827 100%);color:#94A3B8;flex-shrink:0;display:flex;flex-direction:column;overflow-y:auto;box-shadow:4px 0 24px rgba(0,0,0,.25)}
+.main{flex:1;overflow-y:auto;background:transparent}
+.page{display:none;padding:36px 40px;max-width:980px}
+.page.active{display:block;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── SIDEBAR ── */
+.sb-brand{padding:22px 20px 18px;border-bottom:1px solid rgba(255,255,255,.06);background:linear-gradient(135deg,rgba(37,99,235,.15),rgba(99,102,241,.08))}
+.sb-logo{font-weight:800;font-size:17px;color:white;letter-spacing:-.3px;display:flex;align-items:center;gap:8px}
+.sb-logo-icon{width:30px;height:30px;background:linear-gradient(135deg,#3B82F6,#6366F1);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 4px 12px rgba(99,102,241,.4)}
+.sb-sub{font-size:11px;color:#64748B;margin-top:5px;font-weight:500}
+.sb-pill{display:inline-block;background:linear-gradient(135deg,#1D4ED8,#4F46E5);color:white;font-size:9px;padding:3px 9px;border-radius:20px;margin-top:7px;font-weight:700;letter-spacing:.3px;box-shadow:0 2px 8px rgba(79,70,229,.4)}
+.sb-sec{padding:16px 20px 5px;font-size:9px;text-transform:uppercase;letter-spacing:2px;color:#334155;font-weight:700}
+.sb-item{display:flex;align-items:center;gap:10px;padding:10px 20px;cursor:pointer;font-size:12px;font-weight:500;border-left:3px solid transparent;transition:all .2s;color:#64748B;margin:1px 0}
+.sb-item:hover{background:rgba(255,255,255,.05);color:#CBD5E1;border-left-color:rgba(99,102,241,.4)}
+.sb-item.active{background:linear-gradient(90deg,rgba(59,130,246,.18),rgba(99,102,241,.08));color:white;border-left-color:#6366F1;font-weight:600}
+.sb-num{font-size:10px;color:#334155;min-width:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.sb-item.active .sb-num{color:#818CF8}
+.sb-footer{padding:16px 20px;font-size:10px;color:#334155;margin-top:auto;border-top:1px solid rgba(255,255,255,.06);line-height:1.8;font-weight:500}
+
+/* ── CARDS ── */
+.card{background:white;border-radius:16px;padding:24px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 8px 32px rgba(0,0,0,.06);border:1px solid rgba(255,255,255,.8);transition:box-shadow .2s}
+.card:hover{box-shadow:0 1px 3px rgba(0,0,0,.06),0 12px 40px rgba(0,0,0,.09)}
+.card-title{font-size:15px;font-weight:700;margin-bottom:4px;letter-spacing:-.2px}
+.card-sub{font-size:12px;color:#64748B;margin-bottom:16px;font-weight:500}
+
+/* ── SCREEN FRAME ── */
+.frame{border:1.5px solid #CBD5E1;border-radius:14px;overflow:hidden;margin-bottom:16px;box-shadow:0 4px 20px rgba(0,0,0,.08),0 1px 4px rgba(0,0,0,.06);background:white}
+.frame-bar{background:linear-gradient(180deg,#F8FAFC,#F1F5F9);padding:10px 14px;display:flex;align-items:center;gap:7px;border-bottom:1px solid #E2E8F0}
+.fd{width:10px;height:10px;border-radius:50%}
+.fd-r{background:#FF5F57}.fd-y{background:#FFBD2E}.fd-g{background:#28C840}
+.frame-label{font-size:10px;color:#94A3B8;margin-left:auto;font-weight:600;letter-spacing:.3px}
+.frame-body{padding:18px;background:linear-gradient(135deg,#F8FAFC,#F1F5F9)}
+.screen{background:white;border-radius:10px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.05)}
+
+/* ── UI ATOMS ── */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:white;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04);margin-bottom:14px;border:1px solid #F1F5F9}
+.ui-logo{font-weight:800;font-size:14px;background:linear-gradient(135deg,#2563EB,#6366F1);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:-.3px}
+.avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#DBEAFE,#C7D2FE);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#4F46E5;border:2px solid white;box-shadow:0 0 0 2px #C7D2FE}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;border:none;transition:all .18s;letter-spacing:-.1px}
+.btn-primary{background:linear-gradient(135deg,#2563EB,#4F46E5);color:white;box-shadow:0 2px 8px rgba(99,102,241,.35)}.btn-primary:hover{background:linear-gradient(135deg,#1D4ED8,#4338CA);box-shadow:0 4px 16px rgba(99,102,241,.45);transform:translateY(-1px)}
+.btn-secondary{background:white;color:#374151;border:1.5px solid #E2E8F0;box-shadow:0 1px 3px rgba(0,0,0,.06)}.btn-secondary:hover{background:#F8FAFC;border-color:#CBD5E1}
+.btn-danger{background:#FEF2F2;color:#DC2626;border:1.5px solid #FECACA}
+.btn-warn{background:#FFFBEB;color:#D97706;border:1.5px solid #FDE68A}
+.btn-ghost{background:rgba(99,102,241,.06);color:#6366F1;border:1.5px solid #C7D2FE}.btn-ghost:hover{background:rgba(99,102,241,.1)}
+.btn-sm{padding:5px 12px;font-size:11px}
+.field{margin-bottom:14px}
+.label{display:block;font-size:10px;font-weight:700;color:#64748B;margin-bottom:5px;text-transform:uppercase;letter-spacing:.8px}
+.input{width:100%;padding:9px 12px;border:1.5px solid #E2E8F0;border-radius:8px;font-size:12px;background:white;outline:none;transition:border-color .15s,box-shadow .15s;font-family:'Inter',sans-serif}
+.input:focus{border-color:#6366F1;box-shadow:0 0 0 3px rgba(99,102,241,.1)}
+.textarea{width:100%;padding:9px 12px;border:1.5px solid #E2E8F0;border-radius:8px;font-size:12px;background:white;resize:none;height:72px;outline:none;font-family:'Inter',sans-serif;transition:border-color .15s}
+.textarea:focus{border-color:#6366F1;box-shadow:0 0 0 3px rgba(99,102,241,.1)}
+
+/* ── BADGES & TAGS ── */
+.badge{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.2px}
+.b-act{background:linear-gradient(135deg,#DCFCE7,#BBF7D0);color:#166534;box-shadow:0 1px 4px rgba(34,197,94,.2)}
+.b-ask{background:linear-gradient(135deg,#FEF3C7,#FDE68A);color:#92400E;box-shadow:0 1px 4px rgba(245,158,11,.2)}
+.b-dont{background:linear-gradient(135deg,#FEE2E2,#FECACA);color:#991B1B;box-shadow:0 1px 4px rgba(239,68,68,.2)}
+.b-blue{background:linear-gradient(135deg,#DBEAFE,#BFDBFE);color:#1E40AF;box-shadow:0 1px 4px rgba(59,130,246,.2)}
+.b-gray{background:#F1F5F9;color:#374151}
+.b-purple{background:linear-gradient(135deg,#F3E8FF,#E9D5FF);color:#6B21A8;box-shadow:0 1px 4px rgba(168,85,247,.2)}
+.tag{display:inline-block;padding:3px 9px;border-radius:6px;font-size:10px;background:#F1F5F9;color:#475569;margin:2px;font-weight:600;transition:all .15s}
+.tag:hover{transform:translateY(-1px)}
+.tag-blue{background:linear-gradient(135deg,#DBEAFE,#EFF6FF);color:#1E40AF;border:1px solid #BFDBFE}
+.tag-green{background:linear-gradient(135deg,#DCFCE7,#F0FDF4);color:#166534;border:1px solid #BBF7D0}
+.tag-red{background:linear-gradient(135deg,#FEE2E2,#FEF2F2);color:#991B1B;border:1px solid #FECACA}
+.tag-yellow{background:linear-gradient(135deg,#FEF3C7,#FFFBEB);color:#92400E;border:1px solid #FDE68A}
+
+/* ── ALERTS ── */
+.alert{display:flex;gap:10px;padding:12px 15px;border-radius:10px;font-size:12px;margin-bottom:12px;line-height:1.6;align-items:flex-start;font-weight:500}
+.al-i{flex-shrink:0;margin-top:1px}
+.alert-warn{background:linear-gradient(135deg,#FFFBEB,#FEF3C7);border:1px solid #FDE68A;color:#92400E}
+.alert-error{background:linear-gradient(135deg,#FEF2F2,#FEE2E2);border:1px solid #FECACA;color:#991B1B}
+.alert-success{background:linear-gradient(135deg,#F0FDF4,#DCFCE7);border:1px solid #BBF7D0;color:#166534}
+.alert-info{background:linear-gradient(135deg,#EFF6FF,#DBEAFE);border:1px solid #BFDBFE;color:#1E40AF}
+
+/* ── RATIONALE ── */
+.rationale{background:linear-gradient(135deg,#FEFCE8,#FEF9C3);border:1px solid #FDE047;border-radius:12px;padding:16px;margin-top:14px}
+.rat-head{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:#713F12;margin-bottom:10px}
+.rationale ul{padding-left:0;list-style:none}
+.rationale li{font-size:11px;color:#78350F;line-height:1.8;padding-left:16px;position:relative;margin-bottom:2px}
+.rationale li::before{content:'→';position:absolute;left:0;color:#A16207;font-weight:700}
+
+/* ── ANNOTATION ── */
+.ann{padding:11px 14px;border-radius:8px;font-size:11px;margin-top:8px;line-height:1.6;border-left:3px solid;font-weight:500}
+.ann-green{background:linear-gradient(135deg,#F0FDF4,#DCFCE7);border-color:#22C55E;color:#166534}
+.ann-yellow{background:linear-gradient(135deg,#FFFBEB,#FEF3C7);border-color:#F59E0B;color:#92400E}
+.ann-red{background:linear-gradient(135deg,#FEF2F2,#FEE2E2);border-color:#EF4444;color:#991B1B}
+.ann-blue{background:linear-gradient(135deg,#EFF6FF,#DBEAFE);border-color:#3B82F6;color:#1E40AF}
+
+/* ── CONFIDENCE ── */
+.conf-bar{height:6px;background:#E2E8F0;border-radius:3px;overflow:hidden;margin:4px 0 7px}
+.conf-fill{height:100%;border-radius:3px;transition:width .4s ease}
+.cf-high{background:linear-gradient(90deg,#22C55E,#4ADE80);width:88%}
+.cf-med{background:linear-gradient(90deg,#F59E0B,#FCD34D);width:62%}
+.cf-low{background:linear-gradient(90deg,#EF4444,#F87171);width:35%}
+
+/* ── EVIDENCE ── */
+.ev-item{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:11px;transition:border-color .15s}
+.ev-item:hover{border-color:#CBD5E1}
+.ev-src{color:#2563EB;font-weight:700}
+.ev-date{color:#94A3B8;font-size:10px;margin-left:6px}
+.ev-text{color:#374151;margin-top:4px;line-height:1.6}
+
+/* ── FLOW MAP ── */
+.fmap{display:flex;flex-direction:column;gap:8px}
+.fmap-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.fn{padding:7px 14px;border-radius:9px;font-size:11px;font-weight:700;border:2px solid;text-align:center;min-width:110px;transition:transform .15s;letter-spacing:-.1px}
+.fn:hover{transform:scale(1.02)}
+.fn-start{border-color:#3B82F6;background:linear-gradient(135deg,#EFF6FF,#DBEAFE);color:#1D4ED8;box-shadow:0 2px 8px rgba(59,130,246,.2)}
+.fn-action{border-color:#22C55E;background:linear-gradient(135deg,#F0FDF4,#DCFCE7);color:#166534;box-shadow:0 2px 8px rgba(34,197,94,.15)}
+.fn-ask{border-color:#F59E0B;background:linear-gradient(135deg,#FFFBEB,#FEF3C7);color:#92400E;box-shadow:0 2px 8px rgba(245,158,11,.15)}
+.fn-error{border-color:#EF4444;background:linear-gradient(135deg,#FEF2F2,#FEE2E2);color:#991B1B;box-shadow:0 2px 8px rgba(239,68,68,.15)}
+.fn-recover{border-color:#8B5CF6;background:linear-gradient(135deg,#F5F3FF,#EDE9FE);color:#5B21B6;box-shadow:0 2px 8px rgba(139,92,246,.15)}
+.fn-end{border-color:#0EA5E9;background:linear-gradient(135deg,#F0F9FF,#E0F2FE);color:#0C4A6E;box-shadow:0 2px 8px rgba(14,165,233,.15)}
+.fa{font-size:18px;color:#CBD5E1;font-weight:300}
+
+/* ── GRID / FLEX ── */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.flex{display:flex}.flex-b{display:flex;justify-content:space-between;align-items:center}
+.gap-6{gap:6px}.gap-8{gap:8px}.gap-12{gap:12px}
+.mt-4{margin-top:4px}.mt-8{margin-top:8px}.mt-12{margin-top:12px}.mt-16{margin-top:16px}
+.mb-4{margin-bottom:4px}.mb-8{margin-bottom:8px}.mb-12{margin-bottom:12px}
+.text-sm{font-size:12px}.text-xs{font-size:10px}.text-muted{color:#64748B}.bold{font-weight:600}
+
+/* ── PAGE HEADER ── */
+.ph-tag{font-size:10px;text-transform:uppercase;letter-spacing:2px;color:#6366F1;font-weight:800;margin-bottom:6px}
+.ph-title{font-size:24px;font-weight:800;margin-bottom:6px;letter-spacing:-.5px;background:linear-gradient(135deg,#1E293B,#334155);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.ph-desc{font-size:13px;color:#64748B;line-height:1.7;margin-bottom:28px;max-width:680px;font-weight:400}
+
+/* ── MISC ── */
+hr{border:none;border-top:1px solid #F1F5F9;margin:14px 0}
+.hidden{display:none!important}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid #E2E8F0;border-top-color:#6366F1;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+.mode-card{border:2px solid #E2E8F0;border-radius:12px;padding:16px;cursor:pointer;transition:all .2s;background:white}
+.mode-card:hover,.mode-card.selected{border-color:#6366F1;background:linear-gradient(135deg,#EFF6FF,#EEF2FF);box-shadow:0 4px 16px rgba(99,102,241,.15)}
+.reviewer{border:1px solid #E2E8F0;border-radius:9px;padding:12px 14px;margin-bottom:10px;background:white}
+.rv-verdict{font-size:11px;padding:3px 9px;border-radius:6px;font-weight:700}
+.rv-good{background:linear-gradient(135deg,#DCFCE7,#BBF7D0);color:#166534}
+.rv-bad{background:linear-gradient(135deg,#FEE2E2,#FECACA);color:#991B1B}
+.rv-unk{background:linear-gradient(135deg,#F3E8FF,#E9D5FF);color:#6B21A8}
+.demo-step{display:flex;gap:16px;margin-bottom:18px;padding:16px;background:white;border-radius:12px;border:1px solid #F1F5F9;box-shadow:0 1px 4px rgba(0,0,0,.05);transition:box-shadow .2s}
+.demo-step:hover{box-shadow:0 4px 16px rgba(0,0,0,.08)}
+.demo-num{min-width:48px;height:36px;border-radius:10px;background:linear-gradient(135deg,#2563EB,#6366F1);color:white;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 8px rgba(99,102,241,.35);letter-spacing:-.3px}
+.demo-title{font-size:13px;font-weight:700;margin-bottom:3px;letter-spacing:-.1px}
+.demo-desc{font-size:11px;color:#64748B;line-height:1.6;font-weight:400}
+.matrix{width:100%;border-collapse:separate;border-spacing:0;font-size:12px;border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.matrix th{background:linear-gradient(135deg,#F8FAFC,#F1F5F9);padding:12px 16px;font-size:11px;font-weight:700;border:1px solid #E2E8F0;text-align:left;letter-spacing:.2px}
+.matrix td{padding:16px;border:1px solid #E2E8F0;vertical-align:top;line-height:1.7;background:white}
+.matrix td.ch{background:linear-gradient(135deg,#F8FAFC,#EFF6FF);font-weight:700;font-size:11px;text-align:center;color:#374151}
+h3{font-size:15px;font-weight:700;margin-bottom:8px;letter-spacing:-.2px}
+h4{font-size:13px;font-weight:700;margin-bottom:7px;color:#374151;letter-spacing:-.1px}
+p{font-size:13px;line-height:1.7;color:#475569}
+ul,ol{padding-left:18px}
+li{font-size:13px;line-height:1.9;color:#374151}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:10px}
+::-webkit-scrollbar-thumb:hover{background:#94A3B8}
+
+/* ── STEP DOTS ── */
+.step-track{flex:1;display:flex;gap:5px;align-items:center}
+.step-dot{flex:1;height:4px;border-radius:4px;background:#E2E8F0;transition:background .25s}
+.step-dot.done{background:linear-gradient(90deg,#6366F1,#3B82F6)}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ════════════════ SIDEBAR ════════════════ -->
+<nav class="sidebar">
+  <div class="sb-brand">
+    <div class="sb-logo"><div class="sb-logo-icon">✈</div>TripAI</div>
+    <div class="sb-sub">AI Travel Planner</div>
+    <div class="sb-pill">Day 18 Lab Prototype</div>
+  </div>
+  <div class="sb-sec">Sections</div>
+  <div class="sb-item active" data-nav="p00" onclick="nav('p00')"><span class="sb-num">00</span> Flow Map</div>
+  <div class="sb-item" data-nav="p01" onclick="nav('p01')"><span class="sb-num">01</span> Onboarding (T0)</div>
+  <div class="sb-item" data-nav="p02" onclick="nav('p02')"><span class="sb-num">02</span> Trong tương tác (T2·T3)</div>
+  <div class="sb-item" data-nav="p03" onclick="nav('p03')"><span class="sb-num">03</span> Sau hành động (T9)</div>
+  <div class="sb-item" data-nav="p04" onclick="nav('p04')"><span class="sb-num">04</span> Failure & Recovery (T6·T7)</div>
+  <div class="sb-item" data-nav="p05" onclick="nav('p05')"><span class="sb-num">05</span> Feedback 2×2</div>
+  <div class="sb-item" data-nav="p06" onclick="nav('p06')"><span class="sb-num">06</span> Design Rationale</div>
+  <div class="sb-item" data-nav="p07" onclick="nav('p07')"><span class="sb-num">07</span> Demo Path</div>
+  <div class="sb-footer">
+    <div>Track: AI Travel Planner</div>
+    <div>Scenarios: T0 T2 T3 T6 T7 T9</div>
+    <div style="margin-top:6px;color:#475569">Day 18 · 2026-06-22</div>
+  </div>
+</nav>
+
+<!-- ════════════════ MAIN ════════════════ -->
+<main class="main">
+
+<!-- ══════════════════════════════════════════
+     PAGE 00 — FLOW MAP
+═══════════════════════════════════════════ -->
+<div id="p00" class="page active">
+  <div class="ph-tag">Section 00</div>
+  <div class="ph-title">Flow Map & Phạm vi tính năng</div>
+  <div class="ph-desc">Lát cắt: <strong>AI lập kế hoạch chuyến đi → người dùng xem lại, chỉnh sửa, đặt dịch vụ</strong>. Bao gồm các nhánh khi AI thiếu thông tin, lịch trình không thực tế và thông tin lỗi thời.</div>
+
+  <div class="card">
+    <div class="card-title">Vòng đời trải nghiệm</div>
+    <div class="card-sub">Onboarding → Trong tương tác → Sau hành động → Feedback & Khôi phục</div>
+
+    <div class="fmap">
+      <!-- Row 1 -->
+      <div class="fmap-row">
+        <div class="fn fn-start">T0<br><small>Onboarding</small></div>
+        <div class="fa">→</div>
+        <div class="fn fn-ask">T2<br><small>AI hỏi thêm</small></div>
+        <div class="fa">→</div>
+        <div class="fn fn-action">T3<br><small>Đề xuất nhiều phương án</small></div>
+        <div class="fa">→</div>
+        <div class="fn fn-action">Lịch trình draft</div>
+        <div class="fa">→</div>
+        <div class="fn fn-ask">T9<br><small>Đặt dịch vụ</small></div>
+        <div class="fa">→</div>
+        <div class="fn fn-end">Hoàn tất</div>
+      </div>
+
+      <!-- Row 2: error branches -->
+      <div style="padding-left:140px;margin-top:2px" class="flex gap-8">
+        <div style="width:2px;height:24px;background:#E2E8F0;margin-left:55px"></div>
+        <div style="width:2px;height:24px;background:#E2E8F0;margin-left:200px"></div>
+      </div>
+      <div class="fmap-row" style="padding-left:130px;gap:16px">
+        <div>
+          <div class="fa" style="display:block;text-align:center">↓</div>
+          <div class="fn fn-error">T6<br><small>Lịch trình không thực tế</small></div>
+        </div>
+        <div style="margin-left:110px">
+          <div class="fa" style="display:block;text-align:center">↓</div>
+          <div class="fn fn-error">T7<br><small>Thông tin lỗi thời</small></div>
+        </div>
+      </div>
+
+      <!-- Row 3: recovery -->
+      <div class="fmap-row" style="padding-left:130px;gap:16px;margin-top:2px">
+        <div>
+          <div class="fa" style="display:block;text-align:center">↓</div>
+          <div class="fn fn-recover">Người dùng chỉ ra vấn đề<br>→ AI sửa lịch trình</div>
+        </div>
+        <div style="margin-left:52px">
+          <div class="fa" style="display:block;text-align:center">↓</div>
+          <div class="fn fn-recover">Người dùng kiểm tra nguồn<br>→ AI đề xuất thay thế</div>
+        </div>
+      </div>
+    </div>
+
+    <hr>
+    <div class="grid-3" style="margin-top:4px">
+      <div>
+        <div class="text-xs text-muted bold mb-4">Act — Tự thực hiện</div>
+        <div class="tag tag-green">Lưu draft lịch trình</div>
+        <div class="tag tag-green">Gợi ý điểm tham quan</div>
+        <div class="tag tag-green">Tóm tắt lựa chọn</div>
+      </div>
+      <div>
+        <div class="text-xs text-muted bold mb-4">Ask — Hỏi trước</div>
+        <div class="tag tag-yellow">Hỏi ngân sách / số ngày</div>
+        <div class="tag tag-yellow">Xác nhận trước khi đặt phòng</div>
+        <div class="tag tag-yellow">Chọn phong cách du lịch</div>
+      </div>
+      <div>
+        <div class="text-xs text-muted bold mb-4">Don't Act — Không tự làm</div>
+        <div class="tag tag-red">Thanh toán / đặt vé</div>
+        <div class="tag tag-red">Lưu thẻ thanh toán</div>
+        <div class="tag tag-red">Chia sẻ lịch trình ra ngoài</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Kịch bản & Phạm vi</div>
+    <div class="grid-2">
+      <div>
+        <h4>Kịch bản được thiết kế</h4>
+        <ul style="list-style:none;padding:0">
+          <li style="padding:5px 0;border-bottom:1px solid #F1F5F9;font-size:12px"><span class="badge b-blue">T0</span> Onboarding lần đầu <span class="badge b-gray">Bắt buộc</span></li>
+          <li style="padding:5px 0;border-bottom:1px solid #F1F5F9;font-size:12px"><span class="badge b-ask">T2</span> AI cần hỏi thêm trước khi lập kế hoạch</li>
+          <li style="padding:5px 0;border-bottom:1px solid #F1F5F9;font-size:12px"><span class="badge b-blue">T3</span> Nhiều tiêu chí khách sạn xung đột + Explainability</li>
+          <li style="padding:5px 0;border-bottom:1px solid #F1F5F9;font-size:12px"><span class="badge b-act">T9</span> Người dùng muốn đặt dịch vụ (Agency)</li>
+          <li style="padding:5px 0;border-bottom:1px solid #F1F5F9;font-size:12px"><span class="badge b-dont">T6</span> Lịch trình quá dày → Recovery</li>
+          <li style="padding:5px 0;font-size:12px"><span class="badge b-dont">T7</span> Thông tin lỗi thời → Recovery + Explainability</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Người dùng mục tiêu</h4>
+        <p style="font-size:12px;margin-bottom:8px">Minh — 28 tuổi, nhân viên văn phòng, muốn đặt chuyến đi Đà Nẵng 4 ngày cho 2 người trong vòng 2 tuần tới. Bận việc, muốn AI lo phần tìm kiếm nhưng vẫn muốn tự quyết định cuối.</p>
+        <h4>Mục tiêu của người dùng</h4>
+        <p style="font-size:12px">Có một lịch trình Đà Nẵng 4 ngày thực tế, phù hợp ngân sách, và đặt được khách sạn mà không cần tự tìm kiếm từ đầu.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- /p00 -->
+
+<!-- Remaining pages will be added in subsequent steps -->
+<!-- ══════════════════════════════════════════
+     PAGE 01 — ONBOARDING (T0)
+═══════════════════════════════════════════ -->
+<div id="p01" class="page">
+  <div class="ph-tag">Section 01 · Scenario T0 · Bắt buộc</div>
+  <div class="ph-title">Onboarding — Lần đầu sử dụng TripAI</div>
+  <div class="ph-desc">Người dùng lần đầu mở TripAI. Họ chưa biết AI làm được gì, cần thông tin gì, và có thể kiểm soát tới đâu. Onboarding phải thiết lập kỳ vọng đúng mà không biến thành một biểu mẫu dài.</div>
+
+  <!-- Step indicator -->
+  <div class="flex gap-8 mb-12" style="align-items:center">
+    <button class="btn btn-sm btn-secondary" onclick="showSub('ob',1)">← Trước</button>
+    <div class="step-track">
+      <div id="ob-dot-1" class="step-dot done"></div>
+      <div id="ob-dot-2" class="step-dot"></div>
+      <div id="ob-dot-3" class="step-dot"></div>
+    </div>
+    <button class="btn btn-sm btn-primary" onclick="nextOb()">Tiếp →</button>
+  </div>
+
+  <!-- Sub-screen 1: Chào mừng -->
+  <div id="ob-1" data-group="ob">
+    <div class="frame">
+      <div class="frame-bar"><div class="fd fd-r"></div><div class="fd fd-y"></div><div class="fd fd-g"></div><div class="frame-label">Màn hình 1 / 3 — Chào mừng</div></div>
+      <div class="frame-body">
+        <div class="screen">
+          <div class="topbar"><div class="ui-logo">✈ TripAI</div><div class="avatar">M</div></div>
+          <div style="text-align:center;padding:20px 10px 16px">
+            <div style="font-size:32px;margin-bottom:8px">🗺️</div>
+            <div style="font-size:18px;font-weight:700;margin-bottom:6px">Chào mừng đến TripAI</div>
+            <div style="font-size:13px;color:#64748B;max-width:320px;margin:0 auto;line-height:1.6">Trợ lý AI giúp bạn lập kế hoạch chuyến đi — từ gợi ý lịch trình đến hỗ trợ đặt dịch vụ.</div>
+          </div>
+          <div class="grid-3" style="margin:12px 0">
+            <div style="text-align:center;padding:10px;background:#EFF6FF;border-radius:8px">
+              <div style="font-size:20px">📅</div>
+              <div style="font-size:11px;font-weight:600;margin-top:4px;color:#1D4ED8">Lập lịch trình</div>
+              <div style="font-size:10px;color:#64748B;margin-top:2px">Theo sở thích & ngân sách</div>
+            </div>
+            <div style="text-align:center;padding:10px;background:#F0FDF4;border-radius:8px">
+              <div style="font-size:20px">🏨</div>
+              <div style="font-size:11px;font-weight:600;margin-top:4px;color:#166534">Gợi ý khách sạn</div>
+              <div style="font-size:10px;color:#64748B;margin-top:2px">So sánh theo tiêu chí bạn chọn</div>
+            </div>
+            <div style="text-align:center;padding:10px;background:#FFFBEB;border-radius:8px">
+              <div style="font-size:20px">🔍</div>
+              <div style="font-size:11px;font-weight:600;margin-top:4px;color:#92400E">Tìm địa điểm</div>
+              <div style="font-size:10px;color:#64748B;margin-top:2px">Ăn uống, tham quan, di chuyển</div>
+            </div>
+          </div>
+          <div class="alert alert-info"><div class="al-i">ℹ️</div><div>AI <strong>gợi ý và hỗ trợ</strong> — bạn luôn là người quyết định cuối. Mọi đặt chỗ và thanh toán đều cần xác nhận của bạn.</div></div>
+          <div style="text-align:center"><button class="btn btn-primary" onclick="nextOb()">Bắt đầu →</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="rationale">
+      <div class="rat-head">📋 Design Rationale — Màn hình 1</div>
+      <ul>
+        <li><strong>AI biết gì:</strong> Chưa biết gì về người dùng (sở thích, ngân sách, điểm đến).</li>
+        <li><strong>AI không biết gì:</strong> Người dùng muốn đi đâu, với ai, bao lâu, chi tiêu bao nhiêu.</li>
+        <li><strong>Giả định AI đang đưa ra:</strong> Người dùng có nhu cầu lập kế hoạch du lịch (vì họ đang dùng app).</li>
+        <li><strong>Điều có thể sai:</strong> Người dùng có thể nghĩ AI sẽ tự đặt vé/phòng mà không hỏi — cần làm rõ ngay.</li>
+        <li><strong>AI nên Act / Ask / Don't Act:</strong> <span class="badge b-act">Act</span> — Hiển thị onboarding không cần hỏi vì rủi ro bằng 0, người dùng chỉ đang xem thông tin.</li>
+        <li><strong>Người dùng kiểm soát ở đâu:</strong> Có thể bấm "Bắt đầu" để tiếp tục hoặc thoát ứng dụng bất kỳ lúc nào.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Sub-screen 2: Giới hạn & Dữ liệu cần -->
+  <div id="ob-2" data-group="ob" class="hidden">
+    <div class="frame">
+      <div class="frame-bar"><div class="fd fd-r"></div><div class="fd fd-y"></div><div class="fd fd-g"></div><div class="frame-label">Màn hình 2 / 3 — AI cần gì & không làm gì</div></div>
+      <div class="frame-body">
+        <div class="screen">
+          <div class="topbar"><div class="ui-logo">✈ TripAI</div><div class="avatar">M</div></div>
+          <div style="font-size:15px;font-weight:700;margin-bottom:14px">Để hỗ trợ tốt hơn, AI cần biết</div>
+          <div class="grid-2" style="margin-bottom:14px">
+            <div>
+              <h4 style="color:#16A34A">✅ AI có thể làm</h4>
+              <ul style="list-style:none;padding:0">
+                <li style="font-size:12px;padding:4px 0;border-bottom:1px solid #F1F5F9">📅 Tạo và điều chỉnh lịch trình theo yêu cầu</li>
+                <li style="font-size:12px;padding:4px 0;border-bottom:1px solid #F1F5F9">🏨 Gợi ý khách sạn & giải thích lý do xếp hạng</li>
+                <li style="font-size:12px;padding:4px 0;border-bottom:1px solid #F1F5F9">🗺️ Ước tính thời gian di chuyển giữa các điểm</li>
+                <li style="font-size:12px;padding:4px 0">⚠️ Cảnh báo khi thông tin có thể lỗi thời</li>
+              </ul>
+            </div>
+            <div>
+              <h4 style="color:#DC2626">🚫 AI không tự làm</h4>
+              <ul style="list-style:none;padding:0">
+                <li style="font-size:12px;padding:4px 0;border-bottom:1px solid #F1F5F9">💳 Đặt phòng hoặc thanh toán thay bạn</li>
+                <li style="font-size:12px;padding:4px 0;border-bottom:1px solid #F1F5F9">📤 Chia sẻ lịch trình lên mạng xã hội</li>
+                <li style="font-size:12px;padding:4px 0;border-bottom:1px solid #F1F5F9">🔐 Lưu thông tin thẻ hay hộ chiếu</li>
+                <li style="font-size:12px;padding:4px 0">📞 Liên hệ khách sạn / hãng bay thay bạn</li>
+              </ul>
+            </div>
+          </div>
+          <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:12px;font-size:12px">
+            <div style="font-weight:600;margin-bottom:6px">📍 Thông tin AI dùng để gợi ý tốt hơn</div>
+            <div style="color:#64748B">Điểm đến · Số ngày · Số người · Ngân sách ước tính · Phong cách du lịch (nghỉ dưỡng / khám phá / ăn uống)</div>
+            <div style="margin-top:6px;color:#94A3B8;font-size:11px">Bạn có thể cung cấp dần trong khi trò chuyện — không cần điền đủ ngay từ đầu.</div>
+          </div>
+          <div style="margin-top:12px;text-align:right"><button class="btn btn-primary" onclick="nextOb()">Tiếp tục →</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="rationale">
+      <div class="rat-head">📋 Design Rationale — Màn hình 2</div>
+      <ul>
+        <li><strong>Tại sao hiển thị giới hạn ngay từ đầu:</strong> Nếu người dùng nghĩ AI sẽ tự đặt phòng, họ sẽ thất vọng khi đến bước đó. Chi phí sửa kỳ vọng sai cao hơn việc nói rõ từ đầu.</li>
+        <li><strong>Tại sao không yêu cầu điền form ngay:</strong> Người dùng chưa biết họ cần thông tin gì. Cho phép cung cấp dần trong hội thoại giúp onboarding nhẹ hơn.</li>
+        <li><strong>Người dùng kiểm soát ở đâu:</strong> Có thể đọc hoặc bỏ qua, bấm Back để xem lại màn 1.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Sub-screen 3: Bắt đầu chuyến đi đầu tiên -->
+  <div id="ob-3" data-group="ob" class="hidden">
+    <div class="frame">
+      <div class="frame-bar"><div class="fd fd-r"></div><div class="fd fd-y"></div><div class="fd fd-g"></div><div class="frame-label">Màn hình 3 / 3 — Bắt đầu</div></div>
+      <div class="frame-body">
+        <div class="screen">
+          <div class="topbar"><div class="ui-logo">✈ TripAI</div><div class="avatar">M</div></div>
+          <div style="font-size:15px;font-weight:700;margin-bottom:4px">Bạn muốn đi đâu? 🌍</div>
+          <div style="font-size:12px;color:#64748B;margin-bottom:14px">Cho tôi biết điểm đến để bắt đầu. Các thông tin khác có thể bổ sung sau.</div>
+          <div class="field">
+            <label class="label">Điểm đến</label>
+            <input class="input" value="Đà Nẵng" readonly>
+          </div>
+          <div class="field">
+            <label class="label">Ghi chú thêm (tuỳ chọn)</label>
+            <textarea class="textarea" readonly>Đi 4 ngày, 2 người, muốn vừa tham quan vừa nghỉ ngơi</textarea>
+          </div>
+          <div class="alert alert-info" style="margin-bottom:12px">
+            <div class="al-i">💡</div>
+            <div>Bạn có thể điều chỉnh hoặc thêm thông tin bất kỳ lúc nào trong quá trình lập kế hoạch.</div>
+          </div>
+          <div class="flex-b">
+            <div style="font-size:11px;color:#94A3B8">Chính sách quyền riêng tư · Xoá dữ liệu</div>
+            <button class="btn btn-primary" onclick="nav('p02')">Lập kế hoạch →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rationale">
+      <div class="rat-head">📋 Design Rationale — Màn hình 3</div>
+      <ul>
+        <li><strong>Tại sao chỉ hỏi điểm đến trước:</strong> Đây là thông tin duy nhất AI thực sự cần để bắt đầu. Hỏi thêm ngay (ngân sách, phong cách, số ngày) sẽ tạo cảm giác như điền đơn.</li>
+        <li><strong>AI nên Ask:</strong> AI sẽ hỏi thêm thông tin còn thiếu ở bước tiếp theo, sau khi đã biết điểm đến — không gom tất cả vào một form.</li>
+        <li><strong>Người dùng kiểm soát:</strong> Link "Xoá dữ liệu" và "Chính sách quyền riêng tư" đặt ngay cuối màn để người dùng biết quyền của họ.</li>
+        <li><strong>Hậu quả nếu sai:</strong> Rủi ro thấp — người dùng chỉ nhập điểm đến, chưa có hành động không hoàn tác nào.</li>
+      </ul>
+    </div>
+  </div>
+</div><!-- /p01 -->
+<!-- ══════════════════════════════════════════
+     PAGE 02 — TRONG TƯƠNG TÁC (T2 · T3)
+═══════════════════════════════════════════ -->
+<div id="p02" class="page">
+  <div class="ph-tag">Section 02 · Scenarios T2 & T3 · Trong tương tác</div>
+  <div class="ph-title">AI hỏi thêm & Đề xuất nhiều phương án</div>
+  <div class="ph-desc">T2: AI cần hỏi những thông tin tối thiểu trước khi lập kế hoạch, không bắt điền form dài. T3: Khi tìm khách sạn với nhiều tiêu chí xung đột, AI phải giải thích cách xếp hạng để người dùng hiểu và điều chỉnh.</div>
+
+  <div class="flex gap-8 mb-12">
+    <button class="btn btn-sm btn-secondary" onclick="showSub('in',1);in2step=1">← Màn hình trước</button>
+    <div class="step-track">
+      <div id="in-dot-1" class="step-dot done"></div>
+      <div id="in-dot-2" class="step-dot"></div>
+      <div id="in-dot-3" class="step-dot"></div>
+    </div>
+    <button class="btn btn-sm btn-primary" onclick="nextIn()">Tiếp →</button>
+  </div>
+
+  <!-- Sub 1: T2 — AI hỏi thêm (Ask) -->
+  <div id="in-1" data-group="in">
+    <div class="ann ann-yellow mb-12">📍 <strong>Scenario T2</strong> — Người dùng nói muốn đi Đà Nẵng nhưng chưa nói đi bao lâu, đi với ai, ngân sách bao nhiêu. AI không tự đoán và tạo lịch trình ngay.</div>
+    <div class="frame">
+      <div class="frame-bar"><div class="fd fd-r"></div><div class="fd fd-y"></div><div class="fd fd-g"></div><div class="frame-label">T2 — AI hỏi thêm trước khi lập kế hoạch [Ask]</div></div>
+      <div class="frame-body">
+        <div class="screen">
+          <div class="topbar"><div class="ui-logo">✈ TripAI</div><span class="badge b-ask">Ask</span></div>
+          <!-- Chat bubble: user -->
+          <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
+            <div style="background:#2563EB;color:white;padding:10px 14px;border-radius:12px 12px 2px 12px;font-size:12px;max-width:260px">
+              Tôi muốn đi Đà Nẵng, giúp tôi lập kế hoạch.
+            </div>
+          </div>
+          <!-- Chat bubble: AI -->
+          <div style="display:flex;gap:8px;margin-bottom:10px">
+            <div style="width:28px;height:28px;border-radius:50%;background:#EFF6FF;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">✈</div>
+            <div style="background:#F1F5F9;padding:10px 14px;border-radius:2px 12px 12px 12px;font-size:12px;max-width:320px">
+              <div style="font-weight:600;margin-bottom:6px">Tuyệt! Tôi cần thêm một vài thông tin để tạo lịch trình phù hợp:</div>
+              <div style="background:white;border:1px solid #E2E8F0;border-radius:8px;padding:10px">
+                <div class="field" style="margin-bottom:8px">
+                  <label class="label">Đi bao lâu?</label>
+                  <select class="input" style="height:32px;padding:4px 8px;font-size:12px">
+                    <option>4 ngày 3 đêm ✓</option>
+                  </select>
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                  <label class="label">Đi với ai?</label>
+                  <select class="input" style="height:32px;padding:4px 8px;font-size:12px">
+                    <option>2 người (cặp đôi) ✓</option>
+                  </select>
+                </div>
+                <div class="field" style="margin-bottom:0">
+                  <label class="label">Ngân sách ước tính (cả chuyến)?</label>
+                  <select class="input" style="height:32px;padding:4px 8px;font-size:12px">
+                    <option>5–8 triệu VND ✓</option>
+                  </select>
+                </div>
+              </div>
+              <div style="font-size:11px;color:#64748B;margin-top:6px">Phong cách du lịch có thể chọn sau — tôi sẽ gợi ý một số hướng khi tạo lịch trình.</div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end"><button class="btn btn-primary btn-sm" onclick="nextIn()">Xác nhận & lập kế hoạch →</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="rationale">
+      <div class="rat-head">📋 Design Rationale — T2</div>
+      <ul>
+        <li><strong>AI biết gì:</strong> Điểm đến (Đà Nẵng). Không biết gì khác.</li>
+        <li><strong>AI giả định gì:</strong> Chưa giả định — đó là lý do phải hỏi.</li>
+        <li><strong>Điều có thể sai nếu AI tự đoán:</strong> Tạo lịch trình 7 ngày cho người đi 2 ngày → lãng phí thời gian; đề xuất resort 5 sao cho người ngân sách thấp → mất tin tưởng.</li>
+        <li><strong>AI nên Ask:</strong> Vì các thông tin này ảnh hưởng trực tiếp đến toàn bộ lịch trình. Chi phí hỏi thấp; chi phí đoán sai cao.</li>
+        <li><strong>Tại sao chỉ hỏi 3 câu:</strong> Đủ để tạo lịch trình hợp lý. Phong cách du lịch có thể suy ra hoặc hỏi sau — tránh cảm giác như điền đơn.</li>
+        <li><strong>Người dùng kiểm soát ở đâu:</strong> Dropdown có thể thay đổi trước khi xác nhận. Không có hành động không hoàn tác nào ở bước này.</li>
+        <li><strong>Phản hồi được thu thập:</strong> 3 câu trả lời được dùng ngay để tạo lịch trình — người dùng thấy ngay kết quả ứng dụng feedback, tạo vòng phản hồi rõ ràng.</li>
+        <li><strong>Flow giúp tiếp tục mục tiêu:</strong> Sau khi xác nhận, AI tạo lịch trình draft ngay trong cùng màn hình — không chuyển trang hay yêu cầu thêm bước nào trước khi người dùng thấy kết quả.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Sub 2: T3 — Nhiều tiêu chí khách sạn xung đột (Explainability) -->
+  <div id="in-2" data-group="in" class="hidden">
+    <div class="ann ann-blue mb-12">📍 <strong>Scenario T3 + Explainability</strong> — AI tìm thấy 3 khách sạn, xếp "gần biển nhất" lên đầu. Người dùng không hiểu tại sao không phải khách sạn rẻ nhất.</div>
+    <div class="frame">
+      <div class="frame-bar"><div class="fd fd-r"></div><div class="fd fd-y"></div><div class="fd fd-g"></div><div class="frame-label">T3 — Nhiều tiêu chí xung đột + Giải thích xếp hạng</div></div>
+      <div class="frame-body">
+        <div class="screen">
+          <div class="topbar"><div class="ui-logo">✈ TripAI</div><span class="badge b-blue">Đề xuất</span></div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:4px">Khách sạn cho chuyến Đà Nẵng 4 ngày</div>
+          <div style="font-size:11px;color:#64748B;margin-bottom:10px">Tìm thấy 3 phương án phù hợp. <button class="btn btn-ghost btn-sm" onclick="toggle('criteria-panel')">Xem tiêu chí xếp hạng ▾</button></div>
+
+          <!-- Criteria explanation panel (hidden by default) -->
+          <div id="criteria-panel" class="hidden" style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:12px;margin-bottom:10px;font-size:11px">
+            <div style="font-weight:600;color:#1E40AF;margin-bottom:6px">⚙️ AI đang xếp hạng theo</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+              <div style="background:white;border:1px solid #BFDBFE;border-radius:20px;padding:3px 10px;font-size:11px">📍 Khoảng cách biển <span style="color:#2563EB;font-weight:700">40%</span></div>
+              <div style="background:white;border:1px solid #BFDBFE;border-radius:20px;padding:3px 10px;font-size:11px">⭐ Đánh giá <span style="color:#2563EB;font-weight:700">35%</span></div>
+              <div style="background:white;border:1px solid #BFDBFE;border-radius:20px;padding:3px 10px;font-size:11px">💰 Giá <span style="color:#2563EB;font-weight:700">25%</span></div>
+            </div>
+            <div style="color:#64748B;margin-bottom:8px">Mặc định ưu tiên gần biển vì bạn đang đi cặp đôi. Bạn có thể thay đổi:</div>
+            <div class="flex gap-6" style="flex-wrap:wrap">
+              <button class="btn btn-sm" style="background:#DBEAFE;color:#1E40AF;border:none" onclick="toggle('criteria-panel')">Ưu tiên giá thấp nhất</button>
+              <button class="btn btn-sm" style="background:#DCFCE7;color:#166534;border:none" onclick="toggle('criteria-panel')">Ưu tiên đánh giá cao nhất</button>
+              <button class="btn btn-sm btn-secondary">Tùy chỉnh</button>
+            </div>
+          </div>
+
+          <!-- Hotel cards -->
+          <div style="border:2px solid #2563EB;border-radius:8px;padding:12px;margin-bottom:8px;position:relative">
+            <div style="position:absolute;top:-8px;left:10px;background:#2563EB;color:white;font-size:9px;padding:2px 8px;border-radius:10px;font-weight:700">⭐ Đề xuất của AI</div>
+            <div class="flex-b mt-4">
+              <div style="font-size:13px;font-weight:700">Fusion Maia Resort</div>
+              <div style="font-size:13px;font-weight:700;color:#DC2626">3.2tr / đêm</div>
+            </div>
+            <div style="font-size:11px;color:#64748B;margin-top:2px">📍 100m đến biển · ⭐ 4.8 · 2 phòng còn trống</div>
+            <div class="conf-bar mt-4"><div class="conf-fill cf-high"></div></div>
+            <div style="font-size:10px;color:#64748B">Điểm phù hợp: 88/100 (gần biển nhất)</div>
+            <div style="font-size:11px;color:#92400E;margin-top:4px">⚠️ Thông tin giá cập nhật lần cuối: 3 ngày trước</div>
+          </div>
+
+          <div style="border:1px solid #E2E8F0;border-radius:8px;padding:10px;margin-bottom:8px">
+            <div class="flex-b">
+              <div style="font-size:13px;font-weight:600">Mường Thanh Grand</div>
+              <div style="font-size:13px;font-weight:600;color:#16A34A">1.1tr / đêm</div>
+            </div>
+            <div style="font-size:11px;color:#64748B;margin-top:2px">📍 800m đến biển · ⭐ 4.3 · Còn phòng</div>
+            <div class="conf-bar mt-4"><div class="conf-fill cf-med"></div></div>
+            <div style="font-size:10px;color:#64748B">Điểm phù hợp: 62/100 (giá thấp nhất)</div>
+          </div>
+
+          <div style="border:1px solid #E2E8F0;border-radius:8px;padding:10px;margin-bottom:10px">
+            <div class="flex-b">
+              <div style="font-size:13px;font-weight:600">Premier Village Da Nang</div>
+              <div style="font-size:13px;font-weight:600;color:#DC2626">4.5tr / đêm</div>
+            </div>
+            <div style="font-size:11px;color:#64748B;margin-top:2px">📍 50m đến biển · ⭐ 4.9 · Đặt trước 2 tuần</div>
+            <div class="conf-bar mt-4"><div class="conf-fill cf-med" style="width:75%"></div></div>
+            <div style="font-size:10px;color:#64748B">Điểm phù hợp: 75/100 (đánh giá cao nhất, vượt ngân sách)</div>
+          </div>
+
+          <div class="flex-b">
+            <div style="font-size:11px;color:#94A3B8">Giá chưa bao gồm thuế · Kiểm tra lại trước khi đặt</div>
+            <button class="btn btn-primary btn-sm" onclick="nextIn()">Chọn khách sạn →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rationale">
+      <div class="rat-head">📋 Design Rationale — T3 Explainability</div>
+      <ul>
+        <li><strong>AI biết gì:</strong> Ngân sách 5–8tr, 2 người, 4 đêm. Dữ liệu 3 khách sạn với giá, khoảng cách, đánh giá.</li>
+        <li><strong>AI đang giả định:</strong> Cặp đôi ưu tiên gần biển hơn giá rẻ → đây là giả định có thể sai.</li>
+        <li><strong>Điều có thể sai:</strong> Người dùng thực ra ưu tiên tiết kiệm; giá cập nhật 3 ngày trước có thể đã thay đổi.</li>
+        <li><strong>Explainability:</strong> Nút "Xem tiêu chí xếp hạng" cho phép người dùng kiểm tra và điều chỉnh trọng số — không chỉ nhìn kết quả mà hiểu tại sao.</li>
+        <li><strong>AI nên Act:</strong> Tự xếp hạng và hiển thị là hành động rủi ro thấp, dễ hoàn tác (chọn lại). Nhưng phải đi kèm lớp giải thích.</li>
+        <li><strong>Người dùng kiểm soát:</strong> Thay đổi trọng số tiêu chí, chọn phương án khác, kiểm tra thông tin giá trước khi đặt.</li>
+        <li><strong>Phản hồi được thu thập:</strong> Khi người dùng mở panel tiêu chí và đổi trọng số, hệ thống nhận explicit feedback về thứ tự ưu tiên; nếu đóng lại mà không đổi = implicit chấp nhận xếp hạng mặc định.</li>
+        <li><strong>Flow giúp tiếp tục mục tiêu:</strong> Người dùng chọn khách sạn và bấm "Chọn khách sạn →" để tiến tới bước lập lịch trình — flow không dừng lại ở bước so sánh.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Sub 3: Lịch trình draft -->
+  <div id="in-3" data-group="in" class="hidden">
+    <div class="ann ann-green mb-12">📍 <strong>Lịch trình draft</strong> — AI đã tạo lịch trình dựa trên thông tin đã có. Đây là bản nháp, chưa có hành động không hoàn tác nào.</div>
+    <div class="frame">
+      <div class="frame-bar"><div class="fd fd-r"></div><div class="fd fd-y"></div><div class="fd fd-g"></div><div class="frame-label">Lịch trình Đà Nẵng 4 ngày — Bản nháp [Act]</div></div>
+      <div class="frame-body">
+        <div class="screen">
+          <div class="topbar">
+            <div class="ui-logo">✈ TripAI</div>
+            <div class="flex gap-6">
+              <span class="badge b-gray">Draft</span>
+              <span class="badge b-act">Act — Đã lưu tự động</span>
+            </div>
+          </div>
+          <div class="alert alert-info"><div class="al-i">ℹ️</div><div>Đây là <strong>bản nháp lịch trình</strong>. AI đã tự lưu — bạn có thể chỉnh sửa, xoá hoặc chia sẻ bất kỳ lúc nào.</div></div>
+          <div style="font-size:14px;font-weight:700;margin-bottom:10px">🗓 Đà Nẵng · 4 ngày 3 đêm · 2 người</div>
+          <div style="border-left:3px solid #2563EB;padding-left:12px;margin-bottom:10px">
+            <div style="font-weight:600;font-size:12px;margin-bottom:4px">Ngày 1 — Đến & nghỉ ngơi</div>
+            <div style="font-size:11px;color:#374151;line-height:1.8">🛬 Đến sân bay Đà Nẵng · Check-in Fusion Maia Resort<br>🌅 Chiều: Bãi biển Mỹ Khê<br>🍜 Tối: Bún chả cá Nam Ô (đề xuất · chưa đặt)</div>
+          </div>
+          <div style="border-left:3px solid #E2E8F0;padding-left:12px;margin-bottom:10px">
+            <div style="font-weight:600;font-size:12px;margin-bottom:4px">Ngày 2 — Bán đảo Sơn Trà</div>
+            <div style="font-size:11px;color:#374151;line-height:1.8">🏔 Chùa Linh Ứng · Vọng gác đỉnh Bàn Cờ<br>🐠 Snorkeling tại Bãi Bụt (đặt tour riêng)<br>🌊 Chiều: Biển Non Nước</div>
+          </div>
+          <div style="border-left:3px solid #E2E8F0;padding-left:12px;margin-bottom:10px">
+            <div style="font-weight:600;font-size:12px;margin-bottom:4px">Ngày 3 · Ngày 4 — <span style="color:#94A3B8">Chưa lên kế hoạch chi tiết</span></div>
+            <div style="font-size:11px;color:#94A3B8">Bạn muốn AI đề xuất tiếp hay tự điền?</div>
+            <div class="flex gap-6 mt-4"><button class="btn btn-primary btn-sm">AI đề xuất tiếp</button><button class="btn btn-secondary btn-sm">Tôi tự thêm</button></div>
+          </div>
+          <hr>
+          <div class="flex-b">
+            <div class="flex gap-6">
+              <button class="btn btn-secondary btn-sm" onclick="nav('p04')">⚠️ Lịch trình quá dày? →</button>
+              <button class="btn btn-warn btn-sm" onclick="nav('p04')">📅 Thông tin lỗi thời? →</button>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="nav('p03')">Đặt dịch vụ →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rationale">
+      <div class="rat-head">📋 Design Rationale — Lịch trình Draft</div>
+      <ul>
+        <li><strong>AI nên Act:</strong> Lưu draft tự động là hành động rủi ro thấp, dễ hoàn tác (xoá hoặc sửa). Phù hợp với Act.</li>
+        <li><strong>Phân biệt dữ kiện vs suy luận:</strong> "Bãi biển Mỹ Khê" (dữ kiện) vs "Bún chả cá Nam Ô (đề xuất · chưa đặt)" — người dùng biết gì là chắc, gì là AI gợi ý.</li>
+        <li><strong>Ngày 3-4 để ngỏ:</strong> Cho người dùng chọn tiếp tục để AI đề xuất hoặc tự điền — giữ quyền kiểm soát.</li>
+        <li><strong>Nút shortcut:</strong> Hai nút dẫn thẳng đến kịch bản T6 (lịch trình quá dày) và T7 (thông tin lỗi thời) nếu có vấn đề.</li>
+        <li><strong>Phản hồi được thu thập:</strong> Badge "Draft + Act — Đã lưu tự động" thông báo rõ AI đã làm gì; người dùng chỉnh sửa ngày 1–2 = explicit feedback về chất lượng đề xuất; dừng lâu ở một ngày = implicit signal cần chú ý.</li>
+        <li><strong>Flow giúp tiếp tục mục tiêu:</strong> Từ draft, người dùng có thể điều chỉnh từng ngày, dẫn đến bước đặt dịch vụ — lịch trình draft là cầu nối từ onboarding sang hành động thực tế.</li>
+      </ul>
+    </div>
+  </div>
+</div><!-- /p02 -->
+<!-- ══════════════════════════════════════════
+     PAGE 03 — SAU HÀNH ĐỘNG (T9 AGENCY)
+═══════════════════════════════════════════ -->
+<div id="p03" class="page">
+  <div class="ph-tag">Section 03 · Scenario T9 · Sau hành động & Agency</div>
+  <div class="ph-title">Người dùng muốn đặt dịch vụ</div>
+  <div class="ph-desc">T9: Người dùng đã chọn khách sạn và muốn đặt. AI hỗ trợ điền thông tin và tóm tắt lựa chọn (Act), nhưng xác nhận đặt chỗ thì phải hỏi người dùng (Ask), còn thanh toán thì AI không được tự làm (Don't Act).</div>
+
+  <div class="flex gap-8 mb-12">
+    <button class="btn btn-sm btn-secondary" onclick="showSub('t9',1)">← Về đầu</button>
+    <div class="step-track">
+      <div id="t9-dot-1" class="step-dot done"></div>
+      <div id="t9-dot-2" class="step-dot"></div>
+      <div id="t9-dot-3" class="step-dot"></div>
+    </div>
+    <button class="btn btn-sm btn-primary" onclick="nextT9()">Tiếp →</button>
+  </div>
+
+  <!-- Step 1: AI tóm tắt lựa chọn (Act) -->
+  <div id="t9-1" data-group="t9">
+    <div class="frame">
+      <div class="frame-bar"><div class="fd fd-r"></div><div class="fd fd-y"></div><div class="fd fd-g"></div><div class="frame-label">T9 Bước 1 — AI tóm tắt lựa chọn [Act]</div></div>
+      <div class="frame-body">
+        <div class="screen">
+          <div class="topbar"><div class="ui-logo">✈ TripAI</div><span class="badge b-act">Act — Tự động</span></div>
+          <div style="font-size:14px;font-weight:700;margin-bottom:10px">📋 Tóm tắt lựa chọn của bạn</div>
+          <div class="ann ann-green mb-12">✅ AI đã tự động tóm tắt — hành động này rủi ro thấp, không có tác động tài chính, dễ thay đổi.</div>
+          <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:14px;margin-bottom:12px">
+            <div style="font-size:13px;font-weight:700;margin-bottom:8px">🏨 Fusion Maia Resort</div>
+            <div class="grid-2" style="font-size:12px;gap:6px">
+              <div><span class="text-muted">Check-in:</span> <strong>15/07/2026</strong></div>
+              <div><span class="text-muted">Check-out:</span> <strong>19/07/2026</strong></div>
+              <div><span class="text-muted">Số phòng:</span> <strong>1 phòng đôi</strong></div>
+              <div><span class="text-muted">Tổng giá:</span> <strong style="color:#DC2626">12.8 triệu VND</strong></div>
+            </div>
+            <div style="margin-top:8px;font-size:11px;color:#92400E">⚠️ Giá tham khảo — xác nhận lại trên trang khách sạn trước khi đặt. Cập nhật: 3 ngày trước.</div>
+          </div>
+          <div style="font-size:12px;color:#64748B;margin-bottom:10px">Kiểm tra lại thông tin trước khi xác nhận. Bạn có thể chỉnh sửa bất kỳ trường nào bên dưới.</div>
+          <div class="field">
+            <label class="label">Tên người đặt</label>
+            <input class="input" value="Nguyễn Văn Minh">
+          </div>
+          <div class="field">
+            <label class="label">Email xác nhận</label>
+            <input class="input" value="minh@email.com">
+          </div>
+          <div class="flex-b mt-8">
+            <button class="btn btn-secondary" onclick="">Thay đổi khách sạn</button>
+            <button class="btn btn-primary" onclick="nextT9()">Xem bước xác nhận →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rationale">
+      <div class="rat-head">📋 Design Rationale — T9 Step 1 (Act)</div>
+      <ul>
+        <li><strong>AI nên Act:</strong> Tóm tắt thông tin là hành động rủi ro bằng 0 — không có tác động tài chính, người dùng vẫn xem lại và sửa được.</li>
+        <li><strong>Tại sao cảnh báo giá:</strong> Giá khách sạn có thể thay đổi theo ngày. AI không thể biết giá realtime → phải nói rõ đây là tham khảo.</li>
+        <li><strong>Người dùng kiểm soát:</strong> Có thể sửa tên, email, hoặc quay lại chọn khách sạn khác trước khi tiếp tục.</li>
+        <li><strong>Phản hồi được thu thập:</strong> Nếu người dùng sửa tên/email = explicit feedback về dữ liệu AI điền sẵn; nếu bấm "Thay đổi khách sạn" = explicit rejection đề xuất.</li>
+        <li><strong>Flow giúp tiếp tục mục tiêu:</strong> Bước tóm tắt giúp người dùng kiểm tra trước khi cam kết — giảm lỗi ở bước sau, tăng khả năng hoàn thành đặt phòng thành công.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Step 2: Xác nhận đặt phòng (Ask) -->
+  <div id="t9-2" data-group="t9" class="hidden">
+    <div class="frame">
+      <div class="frame-bar"><div class="fd fd-r"></div><div class="fd fd-y"></div><div class="fd fd-g"></div><div class="frame-label">T9 Bước 2 — Xác nhận đặt phòng [Ask]</div></div>
+      <div class="frame-body">
+        <div class="screen">
+          <div class="topbar"><div class="ui-logo">✈ TripAI</div><span class="badge b-ask">Ask — Cần xác nhận</span></div>
+          <div class="alert alert-warn">
+            <div class="al-i">⚠️</div>
+            <div><strong>Bước này cần xác nhận của bạn.</strong> AI sẽ mở trang đặt phòng của khách sạn — nhưng sẽ không tự điền hoặc xác nhận đặt chỗ.</div>
+          </div>
+          <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:14px;margin-bottom:12px">
+            <div style="font-size:13px;font-weight:700;margin-bottom:8px">Bạn đang chuẩn bị đặt</div>
+            <div style="font-size:12px;line-height:2">🏨 Fusion Maia Resort &nbsp;·&nbsp; 4 đêm (15–19/07)<br>💰 Giá tham khảo: <strong>~12.8 triệu VND</strong><br>📧 Xác nhận gửi về: <strong>minh@email.com</strong></div>
+          </div>
+          <div style="background:#FEF3C7;border:1px solid #FDE68A;border-radius:8px;padding:12px;margin-bottom:12px;font-size:12px;color:#92400E">
+            <div style="font-weight:600;margin-bottom:4px">⚠️ AI không tự đặt phòng vì</div>
+            <ul style="padding-left:14px;margin:0">
+              <li>Đặt phòng có tác động tài chính thực tế</li>
+              <li>Có thể phát sinh phí huỷ nếu sai</li>
+              <li>Cần thông tin thanh toán — AI không được lưu</li>
+            </ul>
+          </div>
+          <div class="flex gap-8">
+            <button class="btn btn-secondary" style="flex:1" onclick="showSub('t9',1)">← Xem lại</button>
+            <button class="btn btn-primary" style="flex:2" onclick="nextT9()">Mở trang đặt phòng →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rationale">
+      <div class="rat-head">📋 Design Rationale — T9 Step 2 (Ask)</div>
+      <ul>
+        <li><strong>AI nên Ask:</strong> Đặt phòng có tác động tài chính, có thể phát sinh phí nếu huỷ → chi phí khi sai cao, khó hoàn tác → phải hỏi người dùng.</li>
+        <li><strong>Tại sao giải thích lý do AI không tự đặt:</strong> Người dùng cần hiểu đây không phải lỗi của AI mà là thiết kế có chủ đích để bảo vệ họ.</li>
+        <li><strong>Người dùng kiểm soát:</strong> Có thể xem lại hoặc xác nhận. Không có nút "Đặt ngay" — luôn chuyển ra trang khách sạn thật.</li>
+        <li><strong>Phản hồi được thu thập:</strong> Bấm "Mở trang đặt phòng" = explicit confirmation; bấm "Xem lại" = signal muốn kiểm tra thêm trước khi cam kết.</li>
+        <li><strong>Flow giúp tiếp tục mục tiêu:</strong> Sau xác nhận, người dùng được chuyển thẳng đến đúng trang đặt phòng với thông tin đã điền sẵn — giảm ma sát tối đa ở bước cuối.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Step 3: Don't Act — thanh toán -->
+  <div id="t9-3" data-group="t9" class="hidden">
+    <div class="frame">
+      <div class="frame-bar"><div class="fd fd-r"></div><div class="fd fd-y"></div><div class="fd fd-g"></div><div class="frame-label">T9 Bước 3 — Thanh toán [Don't Act]</div></div>
+      <div class="frame-body">
+        <div class="screen">
+          <div class="topbar"><div class="ui-logo">✈ TripAI</div><span class="badge b-dont">Don't Act</span></div>
+          <div class="alert alert-error">
+            <div class="al-i">🚫</div>
+            <div><strong>AI không tham gia vào bước thanh toán.</strong> Bạn đang được chuyển đến trang bảo mật của khách sạn.</div>
+          </div>
+          <div style="border:2px dashed #E2E8F0;border-radius:8px;padding:20px;text-align:center;background:#F8FAFC;margin-bottom:12px">
+            <div style="font-size:20px;margin-bottom:8px">🔒</div>
+            <div style="font-size:13px;font-weight:600;margin-bottom:4px">Trang thanh toán Fusion Maia Resort</div>
+            <div style="font-size:11px;color:#64748B;margin-bottom:12px">fusionmaiaresort.com/booking/secure</div>
+            <div style="font-size:11px;background:#FEF2F2;color:#991B1B;padding:8px;border-radius:6px">TripAI không thể nhìn thấy hoặc lưu thông tin thanh toán của bạn</div>
+          </div>
+          <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:12px;font-size:12px;color:#166534;margin-bottom:12px">
+            <div style="font-weight:600;margin-bottom:4px">✅ AI đã hoàn thành phần hỗ trợ:</div>
+            <ul style="padding-left:14px;margin:0">
+              <li>Tóm tắt thông tin đặt phòng</li>
+              <li>Điền sẵn tên và email vào form</li>
+              <li>Chuyển bạn đến đúng trang đặt phòng</li>
+            </ul>
+          </div>
+          <div class="alert alert-info"><div class="al-i">💡</div><div>Sau khi đặt xong, chia sẻ mã xác nhận với TripAI để cập nhật lịch trình.</div></div>
+          <button class="btn btn-secondary w-full" onclick="nav('p02')">← Quay lại lịch trình</button>
+        </div>
+      </div>
+    </div>
+    <div class="rationale">
+      <div class="rat-head">📋 Design Rationale — T9 Step 3 (Don't Act)</div>
+      <ul>
+        <li><strong>AI không được tự làm:</strong> Thanh toán có rủi ro cực cao (mất tiền, không hoàn tác được, dữ liệu nhạy cảm) → Don't Act tuyệt đối.</li>
+        <li><strong>Ranh giới rõ ràng:</strong> AI làm đến bước mở trang thanh toán và điền sẵn thông tin. Sau đó dừng hoàn toàn.</li>
+        <li><strong>Feedback sau hành động:</strong> AI tóm tắt những gì đã làm và những gì chưa làm → người dùng biết đang ở đâu trong quá trình.</li>
+        <li><strong>Phản hồi được thu thập:</strong> Khi người dùng quay lại TripAI với mã xác nhận = explicit feedback rằng đặt phòng thành công; nếu quay lại không có mã = tín hiệu có thể gặp vấn đề khi đặt.</li>
+        <li><strong>Flow giúp tiếp tục mục tiêu:</strong> Sau bước thanh toán, người dùng quay lại lịch trình đã cập nhật với thông tin đặt phòng chính thức — mục tiêu "có lịch trình Đà Nẵng + đặt được khách sạn" hoàn tất.</li>
+      </ul>
+    </div>
+  </div>
+</div><!-- /p03 -->
+<!-- ══════════════════════════════════════════
+     PAGE 04 — FAILURE & RECOVERY (T6 · T7)
+═══════════════════════════════════════════ -->
+<div id="p04" class="page">
+  <div class="ph-tag">Section 04 · Scenarios T6 & T7 · Sai sót & Khôi phục</div>
+  <div class="ph-title">Failure & Recovery</div>
+  <div class="ph-desc">T6: Lịch trình AI tạo ra quá dày, không thực tế — người dùng phát hiện và sửa. T7: AI đề xuất địa điểm với thông tin giờ mở cửa đã lỗi thời — cần lớp bằng chứng và đường thay thế.</div>
+
+  <div class="flex gap-8 mb-12">
+    <button class="btn btn-sm btn-secondary" onclick="showSub('er',1)">T6 ←</button>
+    <div style="flex:1;text-align:center;font-size:12px;color:#64748B">Chọn kịch bản</div>
+    <button class="btn btn-sm btn-warn" onclick="showSub('er',3)">→ T7</button>
+  </div>
+
+  <!-- T6 Phát hiện lỗi -->
+  <div id="er-1" data-group="er">
+    <div class="ann ann-red mb-12">📍 <strong>Scenario T6</strong> — AI tạo lịch trình ngày 2 có 8 điểm tham quan trong 10 tiếng, thời gian di chuyển tổng cộng 4 tiếng. Người dùng nhận ra lịch không thực tế.</div>
+    <div class="frame">
+      <div class="frame-bar"><div class="fd fd-r"></div><div class="fd fd-y"></div><div class="fd fd-g"></div><div class="frame-label">T6 — Lịch trình quá dày: Người dùng phát hiện vấn đề</div></div>
+      <div class="frame-body">
+        <div class="screen">
+          <div class="topbar"><div class="ui-logo">✈ TripAI</div><span class="badge b-dont" style="background:#FEE2E2;color:#991B1B">⚠️ Vấn đề phát hiện</span></div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px">📅 Ngày 2 — Bán đảo Sơn Trà</div>
+          <div class="alert alert-error">
+            <div class="al-i">⚠️</div>
+            <div><strong>Lịch trình có thể không thực tế.</strong> Ngày 2 có 8 điểm với tổng thời gian di chuyển ước tính 4.5 tiếng — còn lại 5.5 tiếng cho 8 điểm tham quan.</div>
+          </div>
+          <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;padding:12px;margin-bottom:10px">
+            <div style="font-size:12px;font-weight:600;color:#991B1B;margin-bottom:6px">AI đang giả định sai:</div>
+            <ul style="padding-left:14px;margin:0;font-size:11px;color:#991B1B;line-height:2">
+              <li>Thời gian tham quan Chùa Linh Ứng: 30 phút (thực tế: 60–90 phút)</li>
+              <li>Di chuyển Sơn Trà → Ngũ Hành Sơn: 20 phút (giờ cao điểm: 45–60 phút)</li>
+              <li>Không tính thời gian ăn trưa</li>
+            </ul>
+          </div>
+          <div style="font-size:12px;margin-bottom:8px;font-weight:600">Bạn thấy vấn đề cụ thể ở đâu?</div>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">
+            <button class="btn btn-secondary" style="justify-content:flex-start;text-align:left" onclick="showSub('er',2)">📍 Quá nhiều điểm trong một ngày</button>
+            <button class="btn btn-secondary" style="justify-content:flex-start;text-align:left" onclick="showSub('er',2)">🚗 Thời gian di chuyển không thực tế</button>
+            <button class="btn btn-secondary" style="justify-content:flex-start;text-align:left" onclick="showSub('er',2)">⏰ Không có thời gian nghỉ ngơi / ăn uống</button>
+          </div>
+          <div class="ann ann-blue">💡 <strong>Implicit feedback:</strong> Hệ thống ghi nhận người dùng dừng lại lâu ở ngày 2 và mở rộng chi tiết — tín hiệu lịch trình này cần xem lại.</div>
+        </div>
+      </div>
+    </div>
+    <div class="rationale">
+      <div class="rat-head">📋 Design Rationale — T6 Phát hiện</div>
+      <ul>
+        <li><strong>AI biết gì:</strong> Danh sách điểm tham quan và thời gian mở cửa. Không biết thời gian thực tế người dùng sẽ ở mỗi điểm.</li>
+        <li><strong>AI đang giả định:</strong> Mỗi điểm tham quan mất 30 phút, di chuyển theo Google Maps ngoài giờ cao điểm.</li>
+        <li><strong>Điều có thể sai:</strong> Lịch trình trông đẹp trên giấy nhưng gây mệt mỏi và bỏ lỡ trải nghiệm thực tế.</li>
+        <li><strong>Hậu quả:</strong> Người dùng căng thẳng, không kịp thưởng thức, trải nghiệm chuyến đi xấu.</li>
+        <li><strong>Sai sót có dễ phát hiện không:</strong> Trung bình — cần người dùng đọc kỹ và hiểu thực tế địa phương. Cảnh báo của hệ thống giúp phát hiện nhanh hơn.</li>
+        <li><strong>Người dùng kiểm soát:</strong> Chọn loại vấn đề cụ thể để AI sửa đúng chỗ — không chỉ bấm "không thích".</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- T6 Recovery -->
+  <div id="er-2" data-group="er" class="hidden">
+    <div class="frame">
+      <div class="frame-bar"><div class="fd fd-r"></div><div class="fd fd-y"></div><div class="fd fd-g"></div><div class="frame-label">T6 — Recovery: AI sửa lịch trình</div></div>
+      <div class="frame-body">
+        <div class="screen">
+          <div class="topbar"><div class="ui-logo">✈ TripAI</div><span class="badge b-act">Đang sửa</span></div>
+          <div class="alert alert-success"><div class="al-i">✅</div><div><strong>Đã hiểu:</strong> Ngày 2 có quá nhiều điểm, thiếu thời gian di chuyển thực tế và không có bữa trưa.</div></div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px">📅 Ngày 2 — Đã điều chỉnh</div>
+          <div style="border-left:3px solid #16A34A;padding-left:12px;margin-bottom:8px">
+            <div style="font-size:12px;font-weight:600;color:#166534;margin-bottom:4px">Giữ lại (3 điểm thay vì 8)</div>
+            <div style="font-size:11px;line-height:2;color:#374151">
+              🕘 08:00 Chùa Linh Ứng (90 phút)<br>
+              🚗 Di chuyển: 30 phút<br>
+              🕙 10:00 Vọng gác đỉnh Bàn Cờ (60 phút)<br>
+              🍽 12:00 Ăn trưa tại Sơn Trà (60 phút — đã thêm mới)<br>
+              🚗 Di chuyển: 45 phút (giờ cao điểm)<br>
+              🕑 14:00 Bãi Bụt snorkeling (120 phút)<br>
+              🌅 17:00 Nghỉ tự do / về khách sạn
+            </div>
+          </div>
+          <div style="background:#FEF3C7;border:1px solid #FDE68A;border-radius:8px;padding:10px;margin-bottom:10px;font-size:11px;color:#92400E">
+            <strong>Đã bỏ:</strong> Ngũ Hành Sơn, Làng đá Non Nước, Bảo tàng Điêu khắc Chăm, Cầu Rồng (chuyển sang ngày 3)
+          </div>
+          <div class="alert alert-info"><div class="al-i">💬</div><div>Tôi đã chuyển 5 điểm sang ngày 3 và 4. Muốn xem lại không?</div></div>
+          <div class="flex gap-8">
+            <button class="btn btn-secondary">Xem ngày 3 →</button>
+            <button class="btn btn-primary" onclick="nav('p04');showSub('er',3)">Xem kịch bản T7 →</button>
+          </div>
+          <div class="rationale mt-12">
+            <div class="rat-head">📋 Recovery Loop — T6</div>
+            <ul>
+              <li><strong>Điều đã sửa:</strong> Giảm từ 8 xuống 3 điểm, thêm bữa trưa và thời gian di chuyển thực tế.</li>
+              <li><strong>Điều đã ghi nhớ:</strong> Người dùng cần ít nhất 90 phút cho điểm lớn, 45 phút di chuyển giờ cao điểm.</li>
+              <li><strong>Điều không ghi nhớ:</strong> Thứ tự ưu tiên — người dùng có thể đổi ý.</li>
+              <li><strong>Hệ thống xác nhận:</strong> Nói rõ đã bỏ gì và chuyển đi đâu — người dùng không bị mất thông tin.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- T7 Thông tin lỗi thời -->
+  <div id="er-3" data-group="er" class="hidden">
+    <div class="ann ann-yellow mb-12">📍 <strong>Scenario T7 + Explainability</strong> — AI đề xuất nhà hàng Bé Mặn nhưng thông tin giờ mở cửa trong cơ sở dữ liệu đã lỗi thời (cập nhật từ 2022). Nhà hàng có thể đã đổi giờ hoặc đóng cửa.</div>
+    <div class="frame">
+      <div class="frame-bar"><div class="fd fd-r"></div><div class="fd fd-y"></div><div class="fd fd-g"></div><div class="frame-label">T7 — Thông tin lỗi thời: Cảnh báo + Lớp bằng chứng</div></div>
+      <div class="frame-body">
+        <div class="screen">
+          <div class="topbar"><div class="ui-logo">✈ TripAI</div><span class="badge b-ask">Cần kiểm tra</span></div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px">🍜 Đề xuất bữa tối — Ngày 1</div>
+
+          <!-- Restaurant card with evidence layer -->
+          <div style="border:1px solid #E2E8F0;border-radius:8px;padding:12px;margin-bottom:10px">
+            <div class="flex-b mb-4">
+              <div style="font-size:13px;font-weight:700">Nhà hàng Bé Mặn</div>
+              <div class="badge b-gray">⭐ 4.6 (theo AI)</div>
+            </div>
+            <div style="font-size:11px;color:#374151;margin-bottom:8px">Chuyên bún chả cá · 85.000–120.000 VND/người</div>
+
+            <!-- Warning banner -->
+            <div style="background:#FEF3C7;border:1px solid #FDE68A;border-radius:6px;padding:8px;margin-bottom:8px">
+              <div style="font-size:11px;color:#92400E;font-weight:600;margin-bottom:3px">⚠️ Thông tin có thể lỗi thời</div>
+              <div style="font-size:10px;color:#92400E">Giờ mở cửa trong hệ thống: 09:00–21:00. Cập nhật lần cuối: <strong>tháng 3/2022</strong> — đã 4 năm trước.</div>
+            </div>
+
+            <!-- Evidence layer (collapsible) -->
+            <button class="btn btn-ghost btn-sm" onclick="toggle('ev-panel')" style="font-size:11px;margin-bottom:6px">🔍 Xem nguồn AI đang dùng ▾</button>
+            <div id="ev-panel" class="hidden">
+              <div class="ev-item">
+                <div><span class="ev-src">Google Maps (cached)</span><span class="ev-date">· Cập nhật: 03/2022</span></div>
+                <div class="ev-text">Giờ mở cửa: T2–CN 09:00–21:00. Đánh giá: 4.6⭐ (312 reviews)</div>
+              </div>
+              <div class="ev-item">
+                <div><span class="ev-src">TripAdvisor review</span><span class="ev-date">· Bài đánh giá: 08/2023</span></div>
+                <div class="ev-text">"Quán vẫn ngon, nhưng giờ mở cửa có thể đã thay đổi sau dịch. Nên gọi trước." — user123</div>
+              </div>
+              <div class="ev-item" style="background:#FEF2F2;border-color:#FECACA">
+                <div><span class="ev-src" style="color:#DC2626">Không tìm thấy</span><span class="ev-date">· Nguồn thời gian thực</span></div>
+                <div class="ev-text" style="color:#991B1B">Không có dữ liệu cập nhật trong 6 tháng gần đây từ bất kỳ nguồn nào.</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="font-size:12px;font-weight:600;margin-bottom:8px">Bạn muốn làm gì?</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <button class="btn btn-secondary" style="justify-content:flex-start" onclick="showSub('er',4)">📞 Gọi kiểm tra trước khi đến (AI cung cấp số điện thoại)</button>
+            <button class="btn btn-secondary" style="justify-content:flex-start" onclick="showSub('er',4)">🔄 Tìm nhà hàng thay thế có thông tin mới hơn</button>
+            <button class="btn btn-secondary" style="justify-content:flex-start" onclick="showSub('er',4)">✅ Vẫn giữ đề xuất này và tự kiểm tra</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rationale">
+      <div class="rat-head">📋 Design Rationale — T7 Explainability</div>
+      <ul>
+        <li><strong>AI biết gì:</strong> Tên nhà hàng, đánh giá cũ, giờ mở cửa từ 2022. Không biết tình trạng hiện tại.</li>
+        <li><strong>AI đang giả định:</strong> Thông tin 2022 vẫn còn đúng — giả định này có thể sai.</li>
+        <li><strong>Hậu quả nếu sai:</strong> Người dùng đến nhà hàng đóng cửa, ảnh hưởng bữa tối của chuyến đi. Khó hoàn tác (đã di chuyển, tốn thời gian).</li>
+        <li><strong>Explainability:</strong> Nút "Xem nguồn" cho phép người dùng thấy AI đang dùng dữ liệu từ đâu, khi nào — để tự đánh giá độ tin cậy.</li>
+        <li><strong>AI nên Ask / Don't Act:</strong> Không tự xác nhận giờ mở cửa (thiếu dữ liệu thời gian thực). Phải cảnh báo rõ và cho người dùng chọn đường đi.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- T7 Recovery -->
+  <div id="er-4" data-group="er" class="hidden">
+    <div class="frame">
+      <div class="frame-bar"><div class="fd fd-r"></div><div class="fd fd-y"></div><div class="fd fd-g"></div><div class="frame-label">T7 — Recovery: AI đề xuất thay thế</div></div>
+      <div class="frame-body">
+        <div class="screen">
+          <div class="topbar"><div class="ui-logo">✈ TripAI</div><span class="badge b-act">Đề xuất thay thế</span></div>
+          <div class="alert alert-success"><div class="al-i">✅</div><div><strong>Đã hiểu:</strong> Thông tin nhà hàng Bé Mặn có thể không còn chính xác. Tôi đã tìm các lựa chọn có dữ liệu mới hơn.</div></div>
+
+          <div style="font-size:12px;font-weight:600;margin-bottom:8px">Nhà hàng thay thế — cập nhật gần đây hơn:</div>
+
+          <div style="border:2px solid #22C55E;border-radius:8px;padding:10px;margin-bottom:8px">
+            <div class="flex-b mb-4">
+              <div style="font-size:13px;font-weight:700">Ẩm thực Trần</div>
+              <div class="badge" style="background:#DCFCE7;color:#166534">Cập nhật 01/2026</div>
+            </div>
+            <div style="font-size:11px;color:#374151;line-height:1.8">Chuyên bún mắm · 70.000–100.000 VND/người<br>⭐ 4.5 · Giờ mở cửa xác nhận: 10:00–22:00</div>
+            <div class="ev-item mt-8" style="margin-bottom:0">
+              <div><span class="ev-src">Google Maps</span><span class="ev-date">· Cập nhật: 01/2026 (5 tháng trước)</span></div>
+              <div class="ev-text">Chủ quán phản hồi giờ hoạt động trực tiếp trên Google. Xác nhận mở cửa.</div>
+            </div>
+          </div>
+
+          <div style="border:1px solid #E2E8F0;border-radius:8px;padding:10px;margin-bottom:10px">
+            <div class="flex-b mb-4">
+              <div style="font-size:13px;font-weight:600">Bún chả cá Liên</div>
+              <div class="badge b-gray">Cập nhật 11/2025</div>
+            </div>
+            <div style="font-size:11px;color:#374151">⭐ 4.4 · 65.000–90.000 VND/người · Mở đến 21:30</div>
+          </div>
+
+          <div class="alert alert-info"><div class="al-i">💬</div><div>Tôi đã cập nhật lịch trình ngày 1 với nhà hàng Ẩm thực Trần. Bạn có thể thay đổi bất kỳ lúc nào.</div></div>
+          <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:10px;font-size:11px;color:#166534">
+            <strong>Đã ghi nhớ:</strong> Ưu tiên nguồn thông tin cập nhật trong 12 tháng cho các đề xuất địa điểm trong chuyến đi này.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rationale">
+      <div class="rat-head">📋 Recovery Loop — T7</div>
+      <ul>
+        <li><strong>Điều đã thay đổi:</strong> Thay nhà hàng cũ bằng lựa chọn có dữ liệu xác nhận trong 6 tháng gần đây.</li>
+        <li><strong>Điều đã ghi nhớ:</strong> Ưu tiên nguồn mới cho chuyến đi này — hành vi phản hồi của người dùng được dùng để cải thiện đề xuất tiếp theo.</li>
+        <li><strong>Người dùng vẫn kiểm soát:</strong> Lịch trình đã cập nhật nhưng người dùng có thể đổi lại bất kỳ lúc nào.</li>
+        <li><strong>Hệ thống nói rõ:</strong> Đã ghi nhớ gì, không ghi nhớ gì — tránh để người dùng tự đoán về việc AI "học" điều gì từ phản hồi của họ.</li>
+      </ul>
+    </div>
+  </div>
+</div><!-- /p04 -->
+<!-- ══════════════════════════════════════════
+     PAGE 05 — FEEDBACK 2×2
+═══════════════════════════════════════════ -->
+<div id="p05" class="page">
+  <div class="ph-tag">Section 05 · Feedback hai chiều</div>
+  <div class="ph-title">Ma trận Feedback 2×2</div>
+  <div class="ph-desc">Bốn loại feedback bắt buộc trong prototype: Explicit/Implicit × User→System / System→User. Mỗi ô kèm rationale về thời điểm, mục tiêu và cách sản phẩm phản ứng.</div>
+
+  <table class="matrix">
+    <thead>
+      <tr>
+        <th style="width:120px"></th>
+        <th>Explicit — Tường minh</th>
+        <th>Implicit — Ngầm định</th>
+      </tr>
+    </thead>
+    <tbody>
+      <!-- Row 1: User → System -->
+      <tr>
+        <td class="ch">User →<br>System</td>
+        <td style="background:#F0FDF4">
+          <div style="font-weight:700;font-size:12px;color:#166534;margin-bottom:8px">✅ Có trong prototype</div>
+          <ul style="padding-left:14px;margin:0;font-size:12px;line-height:1.8">
+            <li>Người dùng <strong>chọn loại vấn đề</strong> trong T6: "Quá nhiều điểm" / "Di chuyển không thực tế" / "Thiếu thời gian nghỉ"</li>
+            <li>Người dùng <strong>bấm "Kết quả này không đúng"</strong> và chọn lý do cụ thể (T7)</li>
+            <li>Người dùng <strong>điều chỉnh trọng số tiêu chí</strong> xếp hạng khách sạn trong T3</li>
+            <li>Người dùng <strong>từ chối đề xuất</strong> nhà hàng và chọn tìm thay thế</li>
+          </ul>
+          <div class="rationale mt-8">
+            <div class="rat-head">Rationale</div>
+            <ul>
+              <li>Xuất hiện khi: sau khi AI đưa ra kết quả hoặc đề xuất</li>
+              <li>Mục tiêu: giúp AI hiểu điều gì cụ thể không đúng để sửa đúng chỗ</li>
+              <li>Tại sao tường minh: hành động sửa lịch trình / chọn lý do cần nỗ lực của người dùng — nhưng cho kết quả chuẩn hơn</li>
+              <li>Sản phẩm phản ứng ngay: AI cập nhật lịch trình / tìm thay thế trong cùng màn hình</li>
+              <li>Người dùng biết và kiểm soát: không thu thập feedback ẩn danh, chỉ dùng để sửa kết quả trong phiên hiện tại — người dùng có thể bỏ qua mà không ảnh hưởng</li>
+              <li>Dùng cho cá nhân hoá không: không — feedback này chỉ dùng trong phiên hiện tại để sửa kết quả cụ thể, không lưu vào profile hay huấn luyện mô hình</li>
+              <li>Thiết kế có làm gián đoạn không: không — feedback xuất hiện tại điểm dừng tự nhiên (sau khi AI đưa kết quả), không ngắt luồng đang làm</li>
+            </ul>
+          </div>
+        </td>
+        <td>
+          <div style="font-weight:700;font-size:12px;color:#92400E;margin-bottom:8px">⚠️ Có trong prototype (được chú thích)</div>
+          <ul style="padding-left:14px;margin:0;font-size:12px;line-height:1.8">
+            <li>Người dùng <strong>dừng lâu ở ngày 2</strong> và mở rộng chi tiết → hệ thống ghi nhận đây là điểm cần xem lại (T6)</li>
+            <li>Người dùng <strong>mở "Xem tiêu chí xếp hạng"</strong> → tín hiệu người dùng không hiểu hoặc không đồng ý cách xếp hạng (T3)</li>
+            <li>Người dùng <strong>bấm "Xem ngày 3"</strong> ngay sau khi AI sửa ngày 2 → tín hiệu muốn kiểm tra tính nhất quán</li>
+          </ul>
+          <div class="ann ann-yellow mt-8">⚠️ Hành vi không đồng nghĩa với ý định. Người dùng dừng lâu ở ngày 2 có thể vì họ thích, không phải vì thấy vấn đề. Hệ thống chỉ dùng tín hiệu này để hiển thị cảnh báo nhẹ, không tự động sửa.</div>
+          <div class="rationale mt-8">
+            <div class="rat-head">Rationale</div>
+            <ul>
+              <li>Tín hiệu có thể mang nhiều nghĩa: thời gian dừng dài = thích hoặc không thích; mở "Xem tiêu chí" = muốn hiểu thêm hoặc không đồng ý — không kết luận ngay</li>
+              <li>Sản phẩm phản ứng: chỉ hiển thị gợi ý nhẹ "Lịch trình này có vẻ dày — kiểm tra?", không tự động sửa</li>
+              <li>Người dùng biết không: không — đây là tín hiệu ngầm hệ thống quan sát, không thông báo cho người dùng</li>
+              <li>Dùng cho cá nhân hoá không: trong phiên này — chỉ dùng để hiển thị cảnh báo gợi ý; không lưu sang phiên sau hay cải thiện mô hình trong prototype hiện tại</li>
+              <li>Thiết kế không làm gián đoạn: chỉ hiện cảnh báo nhẹ, không pop-up hay yêu cầu phản hồi ngay; người dùng có thể bỏ qua hoàn toàn</li>
+            </ul>
+          </div>
+        </td>
+      </tr>
+      <!-- Row 2: System → User -->
+      <tr>
+        <td class="ch">System →<br>User</td>
+        <td style="background:#EFF6FF">
+          <div style="font-weight:700;font-size:12px;color:#1E40AF;margin-bottom:8px">✅ Có trong prototype</div>
+          <ul style="padding-left:14px;margin:0;font-size:12px;line-height:1.8">
+            <li><strong>Badge trạng thái</strong> [Act] / [Ask] / [Don't Act] trên topbar mỗi màn hình</li>
+            <li><strong>Cảnh báo giá lỗi thời</strong> "Cập nhật 3 ngày trước" cạnh giá khách sạn (T3)</li>
+            <li><strong>Lớp bằng chứng</strong> "Xem nguồn AI đang dùng" với ngày cập nhật (T7)</li>
+            <li><strong>Alert đỏ</strong> khi lịch trình quá dày, nêu rõ số điểm và ước tính thời gian (T6)</li>
+            <li><strong>Tóm tắt recovery</strong> "Đã thay đổi X, đã ghi nhớ Y, không ghi nhớ Z" sau mỗi sửa</li>
+          </ul>
+          <div class="rationale mt-8">
+            <div class="rat-head">Rationale</div>
+            <ul>
+              <li>Xuất hiện khi: trước hành động có rủi ro, sau khi sửa lỗi, khi dữ liệu không chắc chắn</li>
+              <li>Mục tiêu: người dùng biết AI đang làm gì, tại sao, và có thể làm gì tiếp theo — không phải tự đoán</li>
+              <li>Tại sao tường minh: thông tin về giới hạn và trạng thái phải hiển thị rõ ràng, đặc biệt khi AI không chắc hoặc kết quả có thể sai</li>
+              <li>Người dùng có biết và kiểm soát không: có — badge, cảnh báo, nguồn bằng chứng đều hiển thị công khai; người dùng chọn có xem thêm không</li>
+              <li>Dùng cho cá nhân hoá không: không — system feedback là thông tin một chiều từ hệ thống ra người dùng, không thu thập dữ liệu ngược lại</li>
+              <li>Thiết kế có làm gián đoạn không: badge và cảnh báo hiển thị inline, không dùng modal hay pop-up buộc người dùng phải phản hồi</li>
+            </ul>
+          </div>
+        </td>
+        <td>
+          <div style="font-weight:700;font-size:12px;color:#6B21A8;margin-bottom:8px">✅ Có trong prototype (thiết kế giao diện)</div>
+          <ul style="padding-left:14px;margin:0;font-size:12px;line-height:1.8">
+            <li><strong>Đường kẻ màu xanh</strong> bên trái ngày đã có kế hoạch, màu xám cho ngày chưa lên kế hoạch → người dùng phân biệt trạng thái không cần đọc nhãn</li>
+            <li><strong>Badge "Draft"</strong> trên lịch trình → người dùng hiểu đây chưa phải kết quả cuối</li>
+            <li><strong>Màu đỏ</strong> cho giá vượt ngân sách, màu xanh cho trong ngân sách (T3) → người dùng hiểu ngay mà không cần đọc số</li>
+            <li><strong>Nút "Đặt dịch vụ"</strong> chỉ xuất hiện sau khi chọn khách sạn → progressive disclosure, không hiện sớm gây nhầm</li>
+          </ul>
+          <div class="rationale mt-8">
+            <div class="rat-head">Rationale</div>
+            <ul>
+              <li>Màu sắc và vị trí nút truyền thông tin trước khi người dùng đọc text — giảm tải nhận thức</li>
+              <li>Progressive disclosure: chỉ hiện tùy chọn khi người dùng đã sẵn sàng cho bước đó, tránh áp đảo ngay từ đầu</li>
+              <li>Người dùng có biết không: không nhận thức rõ — đây là thiết kế giao diện ngầm định, không thông báo; người dùng hiểu tự nhiên qua hành vi tương tác</li>
+              <li>Dùng cho cá nhân hoá không: không — cue ngầm là cố định theo thiết kế UI, không thu thập hay lưu hành vi cá nhân</li>
+              <li>Thiết kế không làm gián đoạn: đây là nguyên tắc cốt lõi của implicit system feedback — truyền đạt trạng thái mà không cần ngắt lời người dùng</li>
+            </ul>
+          </div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div><!-- /p05 -->
+
+<!-- ══════════════════════════════════════════
+     PAGE 06 — DESIGN RATIONALE
+═══════════════════════════════════════════ -->
+<div id="p06" class="page">
+  <div class="ph-tag">Section 06 · Quyết định thiết kế</div>
+  <div class="ph-title">Design Rationale</div>
+  <div class="ph-desc">Các quyết định thiết kế quan trọng nhất và lý do đằng sau, dựa trên rủi ro và khả năng khôi phục.</div>
+
+  <div class="card">
+    <div class="card-title">🏗 Quyết định 1 — Onboarding không dùng form dài</div>
+    <div class="card-sub">Scenario T0</div>
+    <p>Chỉ hỏi điểm đến ở màn onboarding cuối. Các thông tin còn lại (số ngày, ngân sách, phong cách) được hỏi dần trong T2.</p>
+    <div class="ann ann-green mt-8"><strong>Lý do:</strong> Chi phí khi người dùng điền form dài mà không hoàn tất cao hơn chi phí hỏi dần. Người dùng chưa biết họ cần thông tin gì ở bước đầu tiên.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🤔 Quyết định 2 — AI hỏi tối đa 3 câu (T2), không hỏi hết</div>
+    <div class="card-sub">Scenario T2</div>
+    <p>AI chỉ hỏi: Đi bao lâu? Đi với ai? Ngân sách bao nhiêu? — ba thông tin tối thiểu để tạo lịch trình hợp lý. Phong cách du lịch có thể suy ra hoặc hỏi sau.</p>
+    <div class="ann ann-yellow mt-8"><strong>Trade-off:</strong> Có thể tạo lịch trình chưa hoàn toàn phù hợp phong cách. Nhưng lịch trình có thể chỉnh — trong khi người dùng bỏ cuộc vì form dài là không hoàn tác.</div>
+    <div class="ann ann-green mt-4"><strong>Lý do dùng Ask:</strong> Ba thông tin này ảnh hưởng toàn bộ lịch trình. Đoán sai một trong ba → lịch trình toàn bộ phải làm lại.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🔍 Quyết định 3 — Explainability: Nút "Xem tiêu chí xếp hạng" (T3)</div>
+    <div class="card-sub">Scenario T3</div>
+    <p>Thay vì chỉ hiện kết quả xếp hạng, AI cho phép người dùng xem và điều chỉnh trọng số: khoảng cách biển (40%), đánh giá (35%), giá (25%).</p>
+    <div class="ann ann-blue mt-8"><strong>Lý do:</strong> "Gần biển nhất" là giả định của AI về sở thích cặp đôi — không phải dữ kiện. Nếu người dùng không thể thấy và thay đổi giả định này, họ mất quyền kiểm soát quyết định quan trọng.</div>
+    <div class="ann ann-green mt-4"><strong>Lớp bằng chứng:</strong> Cảnh báo "Giá cập nhật 3 ngày trước" ngay cạnh giá — người dùng tự đánh giá độ tin cậy trước khi quyết định.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🚫 Quyết định 4 — Don't Act tuyệt đối ở bước thanh toán (T9)</div>
+    <div class="card-sub">Scenario T9</div>
+    <p>AI hỗ trợ tóm tắt (Act) và mở trang đặt phòng (Ask), nhưng không có bất kỳ nút "Đặt ngay" hay "Thanh toán" nào trong TripAI.</p>
+    <div class="ann ann-red mt-8"><strong>Lý do:</strong> Thanh toán có tác động tài chính thực tế, phát sinh phí nếu huỷ, cần thông tin nhạy cảm. Ba yếu tố này cộng lại → Don't Act. Chi phí khi AI làm sai không thể chấp nhận được.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">💬 Quyết định 5 — Feedback sau lỗi là structured, không phải thumbs down (T6, T7)</div>
+    <div class="card-sub">Scenarios T6 & T7</div>
+    <p>Thay vì nút "Không hữu ích 👎", người dùng chọn từ danh sách: "Quá nhiều điểm" / "Thời gian di chuyển không thực tế" / "Thiếu thời gian nghỉ".</p>
+    <div class="ann ann-green mt-8"><strong>Lý do:</strong> Thumbs down chỉ nói "AI sai" — không nói sai ở đâu. AI cần biết vấn đề cụ thể để sửa đúng chỗ. Structured feedback tốn thêm 2 giây nhưng cho kết quả recovery chính xác hơn nhiều.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📢 Quyết định 6 — Sau recovery, nói rõ đã ghi nhớ gì và không ghi nhớ gì</div>
+    <div class="card-sub">Scenarios T6 & T7</div>
+    <p>Sau khi sửa lỗi, hệ thống hiển thị: "Đã ghi nhớ: ưu tiên nguồn dưới 12 tháng. Không ghi nhớ: thứ tự ưu tiên điểm tham quan (có thể thay đổi)."</p>
+    <div class="ann ann-blue mt-8"><strong>Lý do:</strong> Người dùng cần biết AI đang "học" gì từ phản hồi của họ để tin tưởng hệ thống. Nếu AI ghi nhớ sai điều gì đó, người dùng cần biết để sửa — không phải chờ đến lần sau mới phát hiện.</div>
+  </div>
+</div><!-- /p06 -->
+
+<!-- ══════════════════════════════════════════
+     PAGE 07 — DEMO PATH
+═══════════════════════════════════════════ -->
+<div id="p07" class="page">
+  <div class="ph-tag">Section 07 · Demo Path</div>
+  <div class="ph-title">Demo Path — 5 phút</div>
+  <div class="ph-desc">Hướng dẫn chạy demo cho giảng viên. Bấm vào từng bước để điều hướng trực tiếp đến màn hình tương ứng.</div>
+
+  <div class="card">
+    <div class="card-title">Kịch bản demo</div>
+    <p>Minh — nhân viên văn phòng, muốn lập kế hoạch 4 ngày Đà Nẵng cho 2 người. Anh dùng TripAI lần đầu, AI gặp các tình huống: thiếu thông tin, tiêu chí xung đột, lịch trình không thực tế, thông tin lỗi thời, và đặt dịch vụ.</p>
+  </div>
+
+  <div class="demo-step">
+    <div class="demo-num">0:00</div>
+    <div>
+      <div class="demo-title">Người dùng, vấn đề & lát cắt tính năng</div>
+      <div class="demo-desc">Giới thiệu Minh, mục tiêu chuyến đi, và lý do chọn lát cắt "AI lập kế hoạch + đặt dịch vụ".</div>
+      <button class="btn btn-ghost btn-sm mt-4" onclick="nav('p00')">→ Mở Section 00: Flow Map</button>
+    </div>
+  </div>
+
+  <div class="demo-step">
+    <div class="demo-num">0:30</div>
+    <div>
+      <div class="demo-title">Onboarding — Thiết lập kỳ vọng</div>
+      <div class="demo-desc">Chạy 3 màn onboarding. Nhấn mạnh: AI nói rõ không tự đặt phòng/thanh toán ngay từ đầu.</div>
+      <button class="btn btn-ghost btn-sm mt-4" onclick="nav('p01');obStep=1;showSub('ob',1)">→ Mở Section 01: Onboarding</button>
+    </div>
+  </div>
+
+  <div class="demo-step">
+    <div class="demo-num">1:15</div>
+    <div>
+      <div class="demo-title">Luồng chính + Act / Ask / Don't Act</div>
+      <div class="demo-desc"><strong>T2:</strong> AI hỏi 3 câu tối thiểu trước khi lập kế hoạch (Ask). <strong>T3:</strong> Đề xuất khách sạn — bấm "Xem tiêu chí xếp hạng" để demo explainability và điều chỉnh trọng số. <strong>T9:</strong> Người dùng đặt phòng — demo 3 bước: AI tóm tắt (Act) → xác nhận trước khi mở trang đặt (Ask) → màn hình thanh toán (Don't Act).</div>
+      <div class="flex gap-6 mt-4" style="flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" onclick="nav('p02');in2step=1;showSub('in',1)">→ Section 02: T2 & T3</button>
+        <button class="btn btn-ghost btn-sm" onclick="nav('p03');t9step=1;showSub('t9',1)">→ Section 03: T9 Agency</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="demo-step">
+    <div class="demo-num">2:15</div>
+    <div>
+      <div class="demo-title">T6 — Lịch trình quá dày: Failure & Recovery</div>
+      <div class="demo-desc">AI cảnh báo ngày 2 có 8 điểm và 4.5h di chuyển. Người dùng chọn loại vấn đề cụ thể → AI sửa → hiện "Đã thay đổi X / Đã ghi nhớ Y / Không ghi nhớ Z". Demo vòng recovery hoàn chỉnh.</div>
+      <button class="btn btn-ghost btn-sm mt-4" onclick="nav('p04');showSub('er',1)">→ Section 04: T6</button>
+    </div>
+  </div>
+
+  <div class="demo-step">
+    <div class="demo-num">3:15</div>
+    <div>
+      <div class="demo-title">T7 — Thông tin lỗi thời: Recovery + Explainability</div>
+      <div class="demo-desc">Nhà hàng có thông tin từ 2022. Bấm "Xem nguồn" để demo evidence layer (3 nguồn, ngày cập nhật). Chọn "Tìm thay thế" → AI đề xuất nhà hàng có nguồn cập nhật tháng 1/2026.</div>
+      <button class="btn btn-ghost btn-sm mt-4" onclick="nav('p04');showSub('er',3)">→ Section 04: T7</button>
+    </div>
+  </div>
+
+  <div class="demo-step">
+    <div class="demo-num">3:45</div>
+    <div>
+      <div class="demo-title">Feedback 2×2 — Đủ 4 loại tín hiệu</div>
+      <div class="demo-desc">Mở ma trận feedback. Chỉ ra từng ô: <em>Explicit user</em> (chọn loại vấn đề T6), <em>Implicit user</em> (thời gian dừng T6), <em>Explicit system</em> (badge Act/Ask/Don't Act), <em>Implicit system</em> (màu giá, progressive disclosure nút đặt dịch vụ).</div>
+      <button class="btn btn-ghost btn-sm mt-4" onclick="nav('p05')">→ Section 05: Feedback 2×2</button>
+    </div>
+  </div>
+
+  <div class="demo-step">
+    <div class="demo-num">4:45</div>
+    <div>
+      <div class="demo-title">Quyết định thiết kế quan trọng nhất & Rủi ro còn lại</div>
+      <div class="demo-desc">Nêu: Don't Act tuyệt đối ở thanh toán. Rủi ro còn lại: giá realtime vẫn không thể xác thực 100% từ AI → cảnh báo nhưng không giải quyết được hoàn toàn.</div>
+      <button class="btn btn-ghost btn-sm mt-4" onclick="nav('p06')">→ Mở Section 06: Design Rationale</button>
+    </div>
+  </div>
+
+  <hr>
+  <div class="card" style="background:#F0FDF4;border:1px solid #BBF7D0">
+    <div class="card-title" style="color:#166534">✅ Checklist điều kiện tối thiểu</div>
+    <div class="grid-2" style="margin-top:8px">
+      <ul style="list-style:none;padding:0">
+        <li style="font-size:12px;padding:4px 0;border-bottom:1px solid #DCFCE7">✅ Onboarding lần đầu (T0)</li>
+        <li style="font-size:12px;padding:4px 0;border-bottom:1px solid #DCFCE7">✅ ≥ 2 kịch bản trong tương tác (T2, T3)</li>
+        <li style="font-size:12px;padding:4px 0;border-bottom:1px solid #DCFCE7">✅ ≥ 2 kịch bản sai sót & recovery (T6, T7)</li>
+        <li style="font-size:12px;padding:4px 0">✅ 1 lát cắt xuyên suốt Onboarding → During → After → Feedback</li>
+      </ul>
+      <ul style="list-style:none;padding:0">
+        <li style="font-size:12px;padding:4px 0;border-bottom:1px solid #DCFCE7">✅ Đủ Act / Ask / Don't Act (T9)</li>
+        <li style="font-size:12px;padding:4px 0;border-bottom:1px solid #DCFCE7">✅ ≥ 1 vòng feedback & recovery hoàn chỉnh (T6)</li>
+        <li style="font-size:12px;padding:4px 0;border-bottom:1px solid #DCFCE7">✅ Đủ 4 loại feedback trong ma trận 2×2</li>
+        <li style="font-size:12px;padding:4px 0">✅ ≥ 1 lớp bằng chứng / explainability (T3, T7)</li>
+      </ul>
+    </div>
+  </div>
+</div><!-- /p07 -->
+
+</main>
+</div><!-- /shell -->
+
+<script>
+function nav(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(i=>i.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelector(`[data-nav="${id}"]`).classList.add('active');
+  document.querySelector('.main').scrollTop=0;
+}
+function showSub(group,idx){
+  document.querySelectorAll(`[data-group="${group}"]`).forEach(el=>el.classList.add('hidden'));
+  document.getElementById(`${group}-${idx}`).classList.remove('hidden');
+}
+function toggle(id){
+  document.getElementById(id).classList.toggle('hidden');
+}
+function updateDots(prefix,step,total){
+  for(let i=1;i<=total;i++){
+    const el=document.getElementById(`${prefix}-dot-${i}`);
+    if(el){el.classList.toggle('done',i<=step);}
+  }
+}
+let obStep=1,in2step=1;
+function nextOb(){
+  if(obStep<3)obStep++;
+  showSub('ob',obStep);
+  updateDots('ob',obStep,3);
+}
+let t9step=1;
+function nextT9(){
+  if(t9step<3)t9step++;
+  showSub('t9',t9step);
+  updateDots('t9',t9step,3);
+}
+function nextIn(){
+  if(in2step<3)in2step++;
+  showSub('in',in2step);
+  updateDots('in',in2step,3);
+}
+</script>
+</body>
+</html>
